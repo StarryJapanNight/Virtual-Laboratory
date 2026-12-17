@@ -983,7 +983,7 @@ export class WireEmWebRenderer {
       const t = ri / Math.max(1, radii.length - 1);
       magneticFieldColor(1 - t, this.tmpRgb);
       const count = Math.max(3, Math.min(6, 3 + ri));
-      const omega = this.bFlowTime / Math.max(0.08, r);
+      const omega = this.bFlowTime;
       const tubeR = 0.0038 + 0.021 * bLog;
       const ballR = Math.max(tubeR * 1.45, 0.016 + 0.036 * bLog);
       for (let yi = 0; yi < yLevels.length; yi++) {
@@ -1127,7 +1127,7 @@ export class WireEmWebRenderer {
       if (bLog <= MIN_MAGNETIC_STRENGTH) continue;
       const baseCount = Math.round(3.5 + r * 2.8);
       const count = Math.max(3, Math.min(18, Math.round(baseCount * (0.65 + 0.45 * bDensity))));
-      const omega = flowing ? this.bFlowTime / Math.max(0.08, r) : 0;
+      const omega = flowing ? this.bFlowTime : 0;
       const arrowLen = 0.14 + 0.42 * bLog;
       const thickness = 0.13 + 0.31 * bLog;
       const t = ri / Math.max(1, radii.length - 1);
@@ -1879,7 +1879,7 @@ export class WireEmWebRenderer {
   buildPointChargeMagneticRingSpecs() {
     const vMag = Math.max(0, Math.min(1, Math.abs(this.state.chargeSpeed) / 10));
     const bDensity = Math.max(0.45, Math.min(2.8, 0.5 + 1.0 * vMag));
-    const ringCount = 6;
+    const ringCount = 8;
     const rhoStart = 0.38;
     const rhoEnd = 2.82;
     const ringRadii = Array.from({ length: ringCount }, (_, i) => rhoStart + ((rhoEnd - rhoStart) * i) / (ringCount - 1));
@@ -1921,7 +1921,7 @@ export class WireEmWebRenderer {
     for (const ring of specs) {
       magneticFieldColor(ring.strength, this.tmpRgb);
       const count = Math.max(3, Math.min(6, 3 + ring.ri));
-      const omega = this.bFlowTime / Math.max(0.08, ring.rho);
+      const omega = this.bFlowTime;
       const tubeR = 0.0036 + 0.021 * ring.strength;
       const ballR = Math.max(tubeR * 1.45, 0.016 + 0.036 * ring.strength);
       const rowOffset = ring.yi * 0.45;
@@ -1944,7 +1944,7 @@ export class WireEmWebRenderer {
     for (const ring of specs) {
       const baseCount = Math.round(3.5 + ring.rho * 2.8);
       const count = Math.max(3, Math.min(18, Math.round(baseCount * (0.65 + 0.45 * bDensity))));
-      const omega = flowing ? this.bFlowTime / Math.max(0.08, ring.rho) : 0;
+      const omega = flowing ? this.bFlowTime : 0;
       const arrowLen = 0.13 + 0.4 * ring.strength;
       const thickness = 0.13 + 0.31 * ring.strength;
       magneticFieldColor(ring.strength, this.tmpRgb);
