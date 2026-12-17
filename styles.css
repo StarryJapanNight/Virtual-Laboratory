@@ -197,6 +197,36 @@ h1 {
   background: linear-gradient(90deg, #147038 0%, #24cc61 50%, #85ff94 100%);
 }
 
+.hud-bottom-left {
+  display: contents;
+}
+
+@media (max-width: 819px) {
+  #physics-info-card,
+  #btn-info {
+    display: none !important;
+  }
+}
+
+@media (min-width: 820px) {
+  .hud-bottom-left {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .hud-bottom-left > .info-card {
+    pointer-events: auto;
+    max-width: min(440px, calc(100vw - 426px));
+  }
+}
+
 .info-card {
   padding: 10px 14px;
   display: flex;
@@ -373,11 +403,13 @@ h1 {
 }
 
 @media (min-width: 820px) {
-  .rhr-card {
-    top: auto;
-    bottom: 12px;
-    left: 12px;
+  .hud-bottom-left .rhr-card {
+    position: static;
     width: 212px;
+  }
+
+  .hud-bottom-left > .hollow-profile-card {
+    pointer-events: auto;
   }
 }
 
