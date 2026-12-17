@@ -1,4 +1,5 @@
 import { computeShellSurfaceCharges, evaluateConcentricSpheres } from './physics.js';
+import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -28,7 +29,8 @@ export class HollowSphereProfile {
     const shells = computeShellSurfaceCharges(count, qSlice);
     const qTotal = shells[count - 1].qOut;
     const totalStr = qTotal > 0 ? `+${qTotal}` : String(qTotal);
-    this.subEl.textContent = `${count} Shell${count > 1 ? 's' : ''} · Q_tot = ${totalStr}`;
+    const shellsLabel = `${count}\\text{ Shell${count > 1 ? 's' : ''}}`;
+    renderMathEl(this.subEl, `${shellsLabel} \\cdot Q_{\\text{tot}} = ${totalStr}`, `${count} Shell${count > 1 ? 's' : ''} · Q_tot = ${totalStr}`);
     this.svg.textContent = '';
 
     const vbW = expanded ? 460 : 196;

@@ -229,6 +229,36 @@ h1 {
 .amber { color: var(--amber); }
 .gold { color: var(--gold); }
 
+/* KaTeX typography harmony across dark glass HUD */
+.katex {
+  font-size: 1.04em !important;
+  font-weight: 400;
+}
+
+.info-card .katex {
+  font-size: 1.08em !important;
+}
+
+.info-card .katex-note {
+  color: var(--muted);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 500;
+  margin-left: 6px;
+}
+
+.rhr-eq .katex,
+.rhr-legend .katex,
+.particle-vector-legend .katex {
+  font-size: 1em !important;
+}
+
+.rhr-eq .katex-note {
+  color: var(--muted);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 500;
+  margin-right: 4px;
+}
+
 /* Bottom / Side Control Panel */
 .hud-controls {
   position: absolute;

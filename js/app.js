@@ -12,8 +12,9 @@ import {
   WireShape,
 } from './physics.js';
 import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=15';
-import { HollowSphereProfile } from './hollowProfile.js?v=3';
-import { RightHandRuleAxes } from './rhrAxes.js';
+import { HollowSphereProfile } from './hollowProfile.js?v=4';
+import { RightHandRuleAxes } from './rhrAxes.js?v=2';
+import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
 
 const canvas = document.getElementById('gl-canvas');
@@ -183,6 +184,7 @@ function populateShapeDropdown() {
 }
 
 populateShapeDropdown();
+renderStaticMathElements();
 
 const readoutB = document.getElementById('readout-b');
 const readoutE = document.getElementById('readout-e');
@@ -353,16 +355,27 @@ function syncUiFromState() {
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
   if (state.wireShape === WireShape.BAR_MAGNET) {
-    readoutB.textContent = state.showMagneticField
-      ? `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
-      : 'B = 0  (B-Field toggled off for test charge)';
-    readoutE.textContent = 'E = 0  (pure magnetic dipole field)';
+    if (state.showMagneticField) {
+      renderFormulaLine(
+        readoutB,
+        '\\mathbf{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{3(\\mathbf{m}\\cdot\\hat{\\mathbf{r}})\\hat{\\mathbf{r}} - \\mathbf{m}}{r^3}',
+        `(${state.magnetOrientation.label})`,
+        `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
+      );
+    } else {
+      renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(B-Field toggled off for test charge)', 'B = 0  (B-Field toggled off for test charge)');
+    }
+    renderFormulaLine(readoutE, '\\mathbf{E} = 0', '(pure magnetic dipole field)', 'E = 0  (pure magnetic dipole field)');
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
       const qLabel = telem.sign > 0 ? '+q' : '−q';
-      readoutCarriers.textContent = `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`;
+      renderFormulaLine(
+        readoutCarriers,
+        '',
+        `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`
+      );
     } else {
-      readoutCarriers.textContent = 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.';
+      renderFormulaLine(readoutCarriers, '', 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.');
     }
   } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
     const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);
@@ -371,88 +384,183 @@ function syncUiFromState() {
       qRunning += q;
       return qRunning > 0 ? `+${qRunning}` : String(qRunning);
     });
-    const qSummary = qSlice.map((q, i) => `q${i + 1}=${q > 0 ? `+${q}` : q}`).join(', ');
-    readoutB.textContent = 'B = 0  (static concentric spheres, v = 0)';
-    readoutE.textContent = `E = k_e Q_enc(r)/r²  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`;
-    readoutCarriers.textContent = `${state.concentricSphereCount} shell${state.concentricSphereCount > 1 ? 's' : ''}: ${qSummary}. Zero E inside R₁ and wherever Q_enc = 0.`;
+    const qSummary = qSlice.map((q, i) => `q_${i + 1} = ${q > 0 ? `+${q}` : q}`).join(',\\; ');
+    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(static concentric spheres, v = 0)', 'B = 0  (static concentric spheres, v = 0)');
+    renderFormulaLine(
+      readoutE,
+      'E = k_e \\dfrac{Q_{\\text{enc}}(r)}{r^2}',
+      `(r < R₁: 0 · regions: ${encLabels.join(' → ')})`,
+      `E = k_e Q_enc(r)/r²  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      qSummary,
+      `(${state.concentricSphereCount} shell${state.concentricSphereCount > 1 ? 's' : ''}; zero E inside R₁ & wherever Q_enc = 0)`,
+      `${state.concentricSphereCount} shell${state.concentricSphereCount > 1 ? 's' : ''}: ${qSummary}`
+    );
   } else if (state.wireShape === WireShape.TWO_CHARGES) {
-    readoutB.textContent = 'B = 0  (two static charges, v = 0)';
-    readoutE.textContent = `E = Σ k_e q_i r̂_i / r_i²  (${state.twoChargePair.label})`;
-    readoutCarriers.textContent =
+    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(two static charges, v = 0)', 'B = 0  (two static charges, v = 0)');
+    renderFormulaLine(
+      readoutE,
+      '\\mathbf{E} = \\sum k_e \\dfrac{q_i\\,\\hat{\\mathbf{r}}_i}{r_i^2}',
+      `(${state.twoChargePair.label})`,
+      `E = Σ k_e q_i r̂_i / r_i²  (${state.twoChargePair.label})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.twoChargePair.id === 'DIPOLE'
         ? 'Dipole: E-field flows from red (+) on left to blue (−) on right.'
         : state.twoChargePair.id === 'BOTH_POSITIVE'
           ? 'Two red (+) charges produce outward repelling electric field.'
-          : 'Two blue (−) charges produce inward converging electric field.';
+          : 'Two blue (−) charges produce inward converging electric field.'
+    );
   } else if (state.wireShape === WireShape.POINT_CHARGE) {
     const eAt5Cm = (8.98755e9 * 1e-9) / (0.05 * 0.05); // 1 nC at 5 cm
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'radially outward' : 'radially inward';
     const isMoving = Math.abs(state.chargeSpeed) > 0.05;
     const qvSign = state.chargePolarity.sign * Math.sign(state.chargeSpeed);
     const bLoopDir = qvSign >= 0 ? 'CCW around +Y' : 'CW around +Y';
-    readoutB.textContent = isMoving
-      ? `B = (μ₀/4π)|qv|sinθ / R²  (${bLoopDir})`
-      : 'B = 0  (v = 0, stationary charge)';
-    readoutE.textContent = `E = k_e|q| / r² = ${Math.round(eAt5Cm)} V/m  (${eDir})`;
-    readoutCarriers.textContent =
+    if (isMoving) {
+      renderFormulaLine(
+        readoutB,
+        'B = \\dfrac{\\mu_0}{4\\pi}\\dfrac{|qv|\\sin\\theta}{R^2}',
+        `(${bLoopDir})`,
+        `B = (μ₀/4π)|qv|sinθ / R²  (${bLoopDir})`
+      );
+    } else {
+      renderFormulaLine(readoutB, 'B = 0', '(v = 0, stationary charge)', 'B = 0  (v = 0, stationary charge)');
+    }
+    renderFormulaLine(
+      readoutE,
+      `E = \\dfrac{k_e |q|}{r^2} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
+      `(${eDir})`,
+      `E = k_e|q| / r² = ${Math.round(eAt5Cm)} V/m  (${eDir})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.chargePolarity.id === 'POSITIVE'
         ? 'Moving red (+) sphere produces circular B and radial E.'
-        : 'Moving blue (−) sphere produces reversed B and inward E.';
+        : 'Moving blue (−) sphere produces reversed B and inward E.'
+    );
   } else if (state.wireShape === WireShape.STRAIGHT) {
     const bAt5Cm = magneticFieldMicroTesla(state.currentAmps, 0.05);
     const eAt5Cm = electricFieldVoltsPerMeter(2.5, 0.05);
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'outward' : 'inward';
-    readoutB.textContent = `B = μ₀|I| / (2πr) = ${bAt5Cm.toFixed(1)} μT  (Right-Hand Rule)`;
-    readoutE.textContent = `E_r = |λ| / (2πε₀r) = ${Math.round(eAt5Cm)} V/m  (${eDir})`;
-    readoutCarriers.textContent =
+    renderFormulaLine(
+      readoutB,
+      `B = \\dfrac{\\mu_0 |I|}{2\\pi r} = ${bAt5Cm.toFixed(1)}\\ \\mu\\text{T}`,
+      '(Right-Hand Rule)',
+      `B = μ₀|I| / (2πr) = ${bAt5Cm.toFixed(1)} μT  (Right-Hand Rule)`
+    );
+    renderFormulaLine(
+      readoutE,
+      `E_r = \\dfrac{|\\lambda|}{2\\pi\\varepsilon_0 r} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
+      `(${eDir})`,
+      `E_r = |λ| / (2πε₀r) = ${Math.round(eAt5Cm)} V/m  (${eDir})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.chargePolarity.id === 'POSITIVE'
         ? 'Red (+) spheres flow with conventional current I.'
-        : 'Blue (−) spheres flow opposite conventional current I.';
+        : 'Blue (−) spheres flow opposite conventional current I.'
+    );
   } else if (state.wireShape === WireShape.LOOP) {
     const bCenter = (4 * Math.PI * 1e-7 * Math.abs(state.currentAmps) / (2 * 0.1)) * 1e6;
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
-    readoutB.textContent = `B_center = μ₀|I| / (2R) = ${bCenter.toFixed(1)} μT  (${bAxisDir})`;
-    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`;
-    readoutCarriers.textContent =
+    renderFormulaLine(
+      readoutB,
+      `B_{\\text{center}} = \\dfrac{\\mu_0 |I|}{2R} = ${bCenter.toFixed(1)}\\ \\mu\\text{T}`,
+      `(${bAxisDir})`,
+      `B_center = μ₀|I| / (2R) = ${bCenter.toFixed(1)} μT  (${bAxisDir})`
+    );
+    renderFormulaLine(
+      readoutE,
+      '\\mathbf{E}',
+      `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`,
+      `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.chargePolarity.id === 'POSITIVE'
         ? 'Red (+) spheres flow with conventional current I.'
-        : 'Blue (−) spheres flow opposite conventional current I.';
+        : 'Blue (−) spheres flow opposite conventional current I.'
+    );
   } else if (state.wireShape === WireShape.TOROID) {
     const bCore = (4 * Math.PI * 1e-7 * 32 * Math.abs(state.currentAmps) / (2 * Math.PI * 0.1)) * 1e6;
     const bDir = state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : '0';
-    readoutB.textContent = `B_core = μ₀N|I| / (2πR) = ${bCore.toFixed(1)} μT  (${bDir})`;
-    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`;
-    readoutCarriers.textContent =
+    renderFormulaLine(
+      readoutB,
+      `B_{\\text{core}} = \\dfrac{\\mu_0 N |I|}{2\\pi R} = ${bCore.toFixed(1)}\\ \\mu\\text{T}`,
+      `(${bDir})`,
+      `B_core = μ₀N|I| / (2πR) = ${bCore.toFixed(1)} μT  (${bDir})`
+    );
+    renderFormulaLine(
+      readoutE,
+      '\\mathbf{E}',
+      `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`,
+      `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.chargePolarity.id === 'POSITIVE'
         ? 'Red (+) spheres flow with conventional current I.'
-        : 'Blue (−) spheres flow opposite conventional current I.';
+        : 'Blue (−) spheres flow opposite conventional current I.'
+    );
   } else {
     const bCore = (4 * Math.PI * 1e-7 * (10 / 0.2) * Math.abs(state.currentAmps)) * 1e6;
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
-    readoutB.textContent = `B_core ≈ μ₀n|I| = ${bCore.toFixed(1)} μT  (${bAxisDir})`;
-    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`;
-    readoutCarriers.textContent =
+    renderFormulaLine(
+      readoutB,
+      `B_{\\text{core}} \\approx \\mu_0 n |I| = ${bCore.toFixed(1)}\\ \\mu\\text{T}`,
+      `(${bAxisDir})`,
+      `B_core ≈ μ₀n|I| = ${bCore.toFixed(1)} μT  (${bAxisDir})`
+    );
+    renderFormulaLine(
+      readoutE,
+      '\\mathbf{E}',
+      `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`,
+      `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
       state.chargePolarity.id === 'POSITIVE'
         ? 'Red (+) spheres flow with conventional current I.'
-        : 'Blue (−) spheres flow opposite conventional current I.';
+        : 'Blue (−) spheres flow opposite conventional current I.'
+    );
   }
 
   readoutV.classList.toggle('hidden', !state.showEquipotentials);
   if (state.showEquipotentials) {
     if (state.wireShape === WireShape.BAR_MAGNET) {
-      readoutV.textContent = 'V = 0  (no electric field for bar magnet)';
+      renderFormulaLine(readoutV, 'V = 0', '(no electric field for bar magnet)', 'V = 0  (no electric field for bar magnet)');
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
-      readoutV.textContent = 'V(r) = Σ k_e q_i / max(r, R_i)  (constant inside R₁, continuous across shells)';
+      renderFormulaLine(
+        readoutV,
+        'V(r) = \\sum \\dfrac{k_e q_i}{\\max(r, R_i)}',
+        '(constant inside R₁, continuous across shells)',
+        'V(r) = Σ k_e q_i / max(r, R_i)  (constant inside R₁, continuous across shells)'
+      );
     } else if (state.wireShape === WireShape.TWO_CHARGES) {
-      readoutV.textContent = state.twoChargePair.id === 'DIPOLE'
-        ? 'V = k_e(q₁/r₁ + q₂/r₂)  (+V red, V=0 neutral plane, −V blue)'
-        : 'V = k_e(q₁/r₁ + q₂/r₂)  (constant-potential surfaces)';
+      renderFormulaLine(
+        readoutV,
+        'V = k_e \\!\\left(\\dfrac{q_1}{r_1} + \\dfrac{q_2}{r_2}\\right)',
+        state.twoChargePair.id === 'DIPOLE'
+          ? '(+V red, V=0 neutral plane, −V blue)'
+          : '(constant-potential surfaces)',
+        'V = k_e(q₁/r₁ + q₂/r₂)'
+      );
     } else if (state.wireShape === WireShape.POINT_CHARGE) {
-      readoutV.textContent = 'V = k_e q / r  (concentric spherical equipotentials)';
+      renderFormulaLine(readoutV, 'V = \\dfrac{k_e q}{r}', '(concentric spherical equipotentials)', 'V = k_e q / r  (concentric spherical equipotentials)');
     } else if (state.wireShape === WireShape.STRAIGHT) {
-      readoutV.textContent = 'V(r) = (λ / 2πε₀) ln(r₀ / r)  (cylindrical equipotentials)';
+      renderFormulaLine(readoutV, 'V(r) = \\dfrac{\\lambda}{2\\pi\\varepsilon_0}\\ln\\!\\left(\\dfrac{r_0}{r}\\right)', '(cylindrical equipotentials)', 'V(r) = (λ / 2πε₀) ln(r₀ / r)  (cylindrical equipotentials)');
     } else {
-      readoutV.textContent = 'V = ∫ k_e dq / r  (equipotential shells perpendicular to E)';
+      renderFormulaLine(readoutV, 'V = \\int \\dfrac{k_e\\,dq}{r}', '(equipotential shells perpendicular to E)', 'V = ∫ k_e dq / r  (equipotential shells perpendicular to E)');
     }
   }
 
@@ -860,7 +968,11 @@ function loop(nowMs) {
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
       const qLabel = telem.sign > 0 ? '+q' : '−q';
-      readoutCarriers.textContent = `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`;
+      renderFormulaLine(
+        readoutCarriers,
+        '',
+        `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`
+      );
     }
   }
   requestAnimationFrame(loop);

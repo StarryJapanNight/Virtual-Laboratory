@@ -1,3 +1,5 @@
+import { renderMathEl } from './mathRender.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function svgEl(tag, attrs = {}) {
@@ -50,11 +52,11 @@ export class RightHandRuleAxes {
     this.lastSignature = sig;
 
     if (vSign === 0) {
-      this.eqEl.textContent = 'F = 0 (v = 0)';
+      renderMathEl(this.eqEl, '\\mathbf{F} = 0\\ (v = 0)', 'F = 0 (v = 0)');
     } else if (qSign > 0) {
-      this.eqEl.textContent = 'F = (+q) v × B';
+      renderMathEl(this.eqEl, '\\mathbf{F} = (+q)\\,\\mathbf{v} \\times \\mathbf{B}', 'F = (+q) v × B');
     } else {
-      this.eqEl.textContent = 'F = (−q) v × B';
+      renderMathEl(this.eqEl, '\\mathbf{F} = (-q)\\,\\mathbf{v} \\times \\mathbf{B}', 'F = (−q) v × B');
     }
 
     const cx = 92;
