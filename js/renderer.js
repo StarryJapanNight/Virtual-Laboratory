@@ -1502,7 +1502,7 @@ export class WireEmWebRenderer {
   drawPointChargeStreamtubes(drawFlowPulses) {
     const s = this.state;
     const cy = this.pointChargeY;
-    const density = Math.max(0.5, Math.min(2.5, s.vectorDensityScale));
+    const density = 1.0;
     const dirCount = Math.max(10, Math.min(44, Math.round(18 * density)));
     const dirs = this.buildFibonacciDirections(dirCount);
 
@@ -1555,7 +1555,7 @@ export class WireEmWebRenderer {
     this.bindLitMesh(this.arrowMesh);
     const cy = this.pointChargeY;
     const sign = this.state.chargePolarity.sign;
-    const density = Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
+    const density = 1.0;
     const dirCount = Math.max(10, Math.min(44, Math.round(18 * density)));
     const dirs = this.buildFibonacciDirections(dirCount);
 
@@ -1849,7 +1849,7 @@ export class WireEmWebRenderer {
   drawPointChargeIsosurfaces(alphaScale, isEquipotential = false) {
     const gl = this.gl;
     const cy = this.pointChargeY;
-    const density = Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
+    const density = 1.0;
     let radii = this.buildIsosurfaceRadii(density);
     if (isEquipotential) {
       // Equal potential steps V ~ 1/r space spherical shells denser near the charge
@@ -1877,12 +1877,14 @@ export class WireEmWebRenderer {
   }
 
   buildPointChargeMagneticRingSpecs() {
-    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
     const vMag = Math.max(0, Math.min(1, Math.abs(this.state.chargeSpeed) / 10));
-    const bDensity = this.effectiveMagneticDensity(Math.abs(this.state.chargeSpeed));
-    const ringRadii = this.buildIsosurfaceRadii(bDensity).map((r) => 0.38 + (r - 0.5) * 0.88);
-    const yCount = Math.max(3, Math.min(11, Math.round(3.2 * bDensity * (0.55 + 0.45 * vol))));
-    const ySpan = 0.85 * vol;
+    const bDensity = Math.max(0.45, Math.min(2.8, 0.5 + 1.0 * vMag));
+    const ringCount = 6;
+    const rhoStart = 0.38;
+    const rhoEnd = 2.82;
+    const ringRadii = Array.from({ length: ringCount }, (_, i) => rhoStart + ((rhoEnd - rhoStart) * i) / (ringCount - 1));
+    const yCount = 8;
+    const ySpan = 1.25;
     const dyLevels = Array.from({ length: yCount }, (_, i) => -ySpan + (2 * ySpan * i) / (yCount - 1));
     const specs = [];
     for (let ri = 0; ri < ringRadii.length; ri++) {

@@ -11,7 +11,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=11';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=12';
 import { HollowSphereProfile } from './hollowProfile.js?v=3';
 import { RightHandRuleAxes } from './rhrAxes.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
@@ -76,6 +76,7 @@ const magnetEFieldPills = document.getElementById('magnet-efield-pills');
 const magnetEFieldHint = document.getElementById('magnet-efield-hint');
 const currentSliderBlock = document.getElementById('current-slider-block');
 const speedSliderBlock = document.getElementById('speed-slider-block');
+const densitySliderBlock = document.getElementById('density-slider-block');
 const rhrCard = document.getElementById('rhr-card');
 const rhrAxes = new RightHandRuleAxes(
   document.getElementById('rhr-svg'),
@@ -246,6 +247,7 @@ function syncUiFromState() {
   canvas.classList.toggle('drop-cursor', isBarMagnet && state.dropModeActive);
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
+  densitySliderBlock.classList.toggle('hidden', isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
   hollowProfileCard.classList.toggle('hidden', !isHollowSphere);
   if (isPointCharge) {
