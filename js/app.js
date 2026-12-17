@@ -11,7 +11,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=5';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=11';
 import { HollowSphereProfile } from './hollowProfile.js?v=3';
 import { RightHandRuleAxes } from './rhrAxes.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
@@ -21,7 +21,7 @@ const renderer = new WireEmWebRenderer(canvas);
 
 const state = {
   currentAmps: 5.0,
-  chargeSpeed: 0.0,
+  chargeSpeed: 5.0,
   chargePolarity: ChargePolarity.POSITIVE,
   testChargePolarity: ChargePolarity.POSITIVE,
   dropVelocityDir: DropVelocityDir.PLUS_X,
@@ -42,6 +42,7 @@ const state = {
   showEquipotentials: false,
   isPaused: false,
   vectorDensityScale: 1.0,
+  fieldVolumeScale: 2.5,
   zoomFactor: 1.0,
 };
 
@@ -468,6 +469,7 @@ function syncUiFromState() {
     showEquipotentials: state.showEquipotentials,
     isPaused: state.isPaused,
     vectorDensityScale: state.vectorDensityScale,
+    fieldVolumeScale: state.fieldVolumeScale,
   });
 }
 
@@ -494,7 +496,7 @@ function applyShapeSelection(nextShape) {
     state.showElectricField = true;
     state.showMagneticField = true;
     state.showEquipotentials = true;
-    state.chargeSpeed = 0.0;
+    state.chargeSpeed = 5.0;
   } else if (state.wireShape === WireShape.TWO_CHARGES) {
     state.showElectricField = true;
     state.showMagneticField = true;

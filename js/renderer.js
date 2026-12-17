@@ -10,7 +10,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js';
+} from './fieldSolver.js?v=11';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js';
 import {
   buildAnnulusMeshXY,
@@ -52,9 +52,11 @@ import {
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
-export const MAX_DISTANCE = 13.1;
-export const MIN_ZOOM = 0.55;
+export const MAX_DISTANCE = 28.8;
+export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2.4;
+const MIN_MAGNETIC_STRENGTH = 0.06;
+const MIN_ELECTRIC_STRENGTH = 0.06;
 
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
@@ -114,6 +116,7 @@ export class WireEmWebRenderer {
       showEquipotentials: false,
       isPaused: false,
       vectorDensityScale: 1.0,
+      fieldVolumeScale: 2.5,
     };
 
     this.curvedCache = null;
@@ -255,7 +258,7 @@ export class WireEmWebRenderer {
       this.canvas.height = height;
     }
     this.gl.viewport(0, 0, width, height);
-    perspective(this.projMatrix, 44, width / height, 0.1, 40);
+    perspective(this.projMatrix, 44, width / height, 0.1, 100);
   }
 
   updateState(partial) {
@@ -586,8 +589,10 @@ export class WireEmWebRenderer {
       return;
     }
     if (this.state.wireShape === WireShape.STRAIGHT) {
+      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+      const wireH = 4.4 * Math.max(1.0, vol * 0.85);
       this.bindLitMesh(this.cylinderMesh);
-      setTranslateScale(this.modelMatrix, 0, 0, 0, 0.175, 4.4, 0.175);
+      setTranslateScale(this.modelMatrix, 0, 0, 0, 0.175, wireH, 0.175);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
       this.drawLitMesh(this.cylinderMesh, 0.72, 0.8, 0.92, 0.17, 0.1);
@@ -655,7 +660,12 @@ export class WireEmWebRenderer {
     if (!mesh) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
     gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
-    setIdentity(this.modelMatrix);
+    if (this.state.wireShape === WireShape.STRAIGHT) {
+      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+      setTranslateScale(this.modelMatrix, 0, 0, 0, 1, Math.max(1.0, vol * 0.85), 1);
+    } else {
+      setIdentity(this.modelMatrix);
+    }
     multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
     gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
     gl.uniform4f(this.lineShader.uColor, 0.76, 0.86, 0.98, 0.46);
@@ -670,7 +680,7 @@ export class WireEmWebRenderer {
     setIdentity(this.modelMatrix);
     multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
     gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
-    gl.uniform4f(this.lineShader.uColor, 0.32, 0.42, 0.58, 0.24);
+    gl.uniform4f(this.lineShader.uColor, 0.58, 0.70, 0.88, 0.52);
     gl.lineWidth(1.5);
     gl.drawArrays(gl.LINES, 0, this.floorGridMesh.vertexCount);
   }
@@ -817,8 +827,10 @@ export class WireEmWebRenderer {
       return charges;
     }
 
-    const numCharges = Math.max(3, Math.min(12, Math.round(3 + 9 * iMag)));
-    const halfSpan = 2.0;
+    const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
+    const wireScaleY = Math.max(1.0, vol * 0.85);
+    const numCharges = Math.max(3, Math.round((3 + 9 * iMag) * wireScaleY));
+    const halfSpan = 2.0 * wireScaleY;
     const span = halfSpan * 2.0;
     const azimuths = iMag >= 0.75 ? 5 : iMag >= 0.25 ? 4 : 2;
     const ballRadius = 0.042;
@@ -907,15 +919,17 @@ export class WireEmWebRenderer {
   }
 
   buildYLevels(densityScale) {
-    const count = Math.max(2, Math.min(9, Math.round(4 * densityScale)));
-    const span = 1.55;
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+    const count = Math.max(2, Math.min(13, Math.round(4 * densityScale * (0.55 + 0.45 * vol))));
+    const span = 1.55 * vol;
     return Array.from({ length: count }, (_, i) => -span + (2 * span * i) / (count - 1));
   }
 
   buildIsosurfaceRadii(densityScale) {
-    const count = Math.max(2, Math.min(7, Math.round(3 * densityScale)));
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+    const count = Math.max(2, Math.min(12, Math.round(3 * densityScale * (0.55 + 0.45 * vol))));
     const rStart = 0.5;
-    const rEnd = 1.82;
+    const rEnd = 0.5 + (1.82 - 0.5) * vol;
     return Array.from({ length: count }, (_, i) => rStart + ((rEnd - rStart) * i) / (count - 1));
   }
 
@@ -946,9 +960,10 @@ export class WireEmWebRenderer {
 
     for (let ri = 0; ri < radii.length; ri++) {
       const r = radii[ri];
+      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
+      if (bLog <= MIN_MAGNETIC_STRENGTH) continue;
       const t = ri / Math.max(1, radii.length - 1);
       magneticFieldColor(1 - t, this.tmpRgb);
-      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
       const tubeR = 0.0038 + 0.021 * bLog;
       const ringMesh = this.getMagneticRingMesh(r, tubeR);
       this.bindLitMesh(ringMesh);
@@ -963,11 +978,12 @@ export class WireEmWebRenderer {
     this.bindLitMesh(this.sphereMesh);
     for (let ri = 0; ri < radii.length; ri++) {
       const r = radii[ri];
+      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
+      if (bLog <= MIN_MAGNETIC_STRENGTH) continue;
       const t = ri / Math.max(1, radii.length - 1);
       magneticFieldColor(1 - t, this.tmpRgb);
       const count = Math.max(3, Math.min(6, 3 + ri));
       const omega = this.bFlowTime / Math.max(0.08, r);
-      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
       const tubeR = 0.0038 + 0.021 * bLog;
       const ballR = Math.max(tubeR * 1.45, 0.016 + 0.036 * bLog);
       for (let yi = 0; yi < yLevels.length; yi++) {
@@ -991,9 +1007,10 @@ export class WireEmWebRenderer {
     const numAzimuth = Math.max(4, Math.min(14, Math.round(6 * (0.55 + 0.45 * density))));
 
     this.bindLitMesh(this.cylinderMesh);
+    const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
     const rStartTube = 0.24;
-    const rEndTube = 2.04;
-    const segCount = 6;
+    const rEndTube = 2.04 * vol;
+    const segCount = Math.max(8, Math.round(7 * vol));
     const segLen = (rEndTube - rStartTube) / segCount;
     for (let yi = 0; yi < yLevels.length; yi++) {
       const y = yLevels[yi];
@@ -1004,10 +1021,13 @@ export class WireEmWebRenderer {
         const uz = Math.sin(phi);
         for (let si = 0; si < segCount; si++) {
           const segMidR = rStartTube + (si + 0.5) * segLen;
-          const t = Math.max(0, Math.min(1, (segMidR - 0.5) / (1.82 - 0.5)));
+          const eLog = magneticLogNorm(0.25 / segMidR, 10);
+          if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
+          const t = Math.max(0, Math.min(1, (segMidR - 0.5) / (rEndTube - 0.5)));
           electricFieldColor(1 - t, this.tmpRgb);
-          this.setOrientedTransform(ux * segMidR, y, uz * segMidR, ux, 0, uz, segLen * 1.02, 0.013);
-          this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24);
+          const tubeR = 0.0038 + 0.019 * eLog;
+          this.setOrientedTransform(ux * segMidR, y, uz * segMidR, ux, 0, uz, segLen * 1.02, tubeR);
+          this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24 * (0.4 + 0.6 * eLog));
         }
       }
     }
@@ -1016,9 +1036,9 @@ export class WireEmWebRenderer {
 
     this.bindLitMesh(this.sphereMesh);
     const rMin = 0.3;
-    const rMax = 2.02;
+    const rMax = 2.02 * vol;
     const rSpan = rMax - rMin;
-    const pulsesPerRay = 2;
+    const pulsesPerRay = Math.max(2, Math.round(2 * vol));
     for (let yi = 0; yi < yLevels.length; yi++) {
       const y = yLevels[yi];
       const rayPhaseShift = (yi % 2) * (TWO_PI / (numAzimuth * 2));
@@ -1030,10 +1050,13 @@ export class WireEmWebRenderer {
           let u = (pi / pulsesPerRay + this.eFlowTime / rSpan + yi * 0.13) % 1;
           if (u < 0) u += 1;
           const r = rMin + u * rSpan;
+          const eLog = magneticLogNorm(0.25 / r, 10);
+          if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
           const t = Math.max(0, Math.min(1, (r - 0.5) / (1.82 - 0.5)));
           electricFieldColor(1 - t, this.tmpRgb);
           const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
-          const ballR = Math.max(0.02, Math.min(0.048, 0.024 + 0.022 * edgeFade));
+          const tubeR = 0.0038 + 0.019 * eLog;
+          const ballR = Math.max(tubeR * 1.35, (0.016 + 0.03 * eLog) * (0.55 + 0.45 * edgeFade));
           setTranslateScale(this.modelMatrix, ux * r, y, uz * r, ballR, ballR, ballR);
           this.drawLitMesh(this.sphereMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.46);
         }
@@ -1100,10 +1123,11 @@ export class WireEmWebRenderer {
 
     for (let ri = 0; ri < radii.length; ri++) {
       const r = radii[ri];
+      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
+      if (bLog <= MIN_MAGNETIC_STRENGTH) continue;
       const baseCount = Math.round(3.5 + r * 2.8);
       const count = Math.max(3, Math.min(18, Math.round(baseCount * (0.65 + 0.45 * bDensity))));
       const omega = flowing ? this.bFlowTime / Math.max(0.08, r) : 0;
-      const bLog = magneticLogNorm((0.5 / r) * iMag, 10);
       const arrowLen = 0.14 + 0.42 * bLog;
       const thickness = 0.13 + 0.31 * bLog;
       const t = ri / Math.max(1, radii.length - 1);
@@ -1164,9 +1188,10 @@ export class WireEmWebRenderer {
       return;
     }
 
-    const arrowsPerRay = Math.max(2, Math.min(6, Math.round(3 * density)));
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+    const arrowsPerRay = Math.max(2, Math.min(10, Math.round(3 * density * (0.55 + 0.45 * vol))));
     const rMin = 0.28;
-    const rMax = 2.05;
+    const rMax = 2.05 * vol;
     const rSpan = rMax - rMin;
     for (let yi = 0; yi < yLevels.length; yi++) {
       const y = yLevels[yi];
@@ -1181,12 +1206,14 @@ export class WireEmWebRenderer {
           let u = (pi / arrowsPerRay + this.eFlowTime / rSpan + yi * 0.13) % 1;
           if (u < 0) u += 1;
           const r = rMin + u * rSpan;
-          const t = Math.max(0, Math.min(1, (r - 0.5) / (1.82 - 0.5)));
+          const eLog = magneticLogNorm(0.25 / r, 10);
+          if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
+          const t = Math.max(0, Math.min(1, (r - 0.5) / (rMax - 0.5)));
           electricFieldColor(1 - t, this.tmpRgb);
           const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
           const falloff = (0.95 / (0.45 + 0.55 * r)) * lamNorm;
-          const arrowLen = Math.max(0.1, Math.min(0.48, (0.18 + 0.24 * falloff) * (0.45 + 0.55 * edgeFade)));
-          const thickness = Math.max(0.14, Math.min(0.36, (0.2 + 0.13 * falloff) * (0.55 + 0.45 * edgeFade)));
+          const arrowLen = Math.max(0.1, Math.min(0.48, (0.16 + 0.24 * eLog) * (0.45 + 0.55 * edgeFade)));
+          const thickness = Math.max(0.11, Math.min(0.34, (0.12 + 0.2 * eLog) * (0.55 + 0.45 * edgeFade)));
           const baseR = r - sign * arrowLen * 0.5;
           this.setOrientedTransform(ux * baseR, y, uz * baseR, dx, 0, dz, arrowLen, thickness);
           this.drawLitMesh(this.arrowMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 0.96, 0.26 * falloff);
@@ -1195,17 +1222,30 @@ export class WireEmWebRenderer {
     }
   }
 
+  isCurvedMagneticLineVisible(line, iScale) {
+    const pts = line.pts;
+    if (!pts || pts.length < 2) return false;
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+      sum += pts[i].normMag;
+    }
+    const avgNorm = sum / pts.length;
+    return avgNorm * iScale > MIN_MAGNETIC_STRENGTH;
+  }
+
   ensureCurvedCache() {
     const s = this.state;
     const isTwoCharges = s.wireShape === WireShape.TWO_CHARGES;
     const isBarMagnet = s.wireShape === WireShape.BAR_MAGNET;
+    const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
+    const volKey = vol.toFixed(1);
     const iMag = isBarMagnet ? 1.0 : Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
-    const iBucket = Math.round(iMag * 10);
+    const iBucket = Math.round(iMag * 40);
     const key = isTwoCharges
-      ? `${s.wireShape}|${s.twoChargePair.id}|${s.vectorDensityScale.toFixed(1)}`
+      ? `${s.wireShape}|${s.twoChargePair.id}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
       : isBarMagnet
-        ? `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}`
-        : `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${iBucket}`;
+        ? `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
+        : `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${iBucket}|${volKey}`;
     if (this.curvedCacheKey === key && this.curvedCache) return;
 
     this.freeCurvedCache();
@@ -1213,10 +1253,10 @@ export class WireEmWebRenderer {
 
     const gl = this.gl;
     const data = isTwoCharges
-      ? buildTwoChargesFieldData(s.twoChargePair, s.vectorDensityScale)
+      ? buildTwoChargesFieldData(s.twoChargePair, s.vectorDensityScale, vol)
       : isBarMagnet
-        ? buildBarMagnetFieldData(s.vectorDensityScale)
-        : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag);
+        ? buildBarMagnetFieldData(s.vectorDensityScale, vol)
+        : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag, vol);
     if (!data) return;
 
     let wireTubeMesh = null;
@@ -1231,20 +1271,23 @@ export class WireEmWebRenderer {
 
     const buildLineChunks = (lines, isMagnetic) => {
       const chunks = [];
+      const iScale = magneticLogNorm(iMag, 10);
       for (const line of lines) {
         const pts = line.pts;
         if (pts.length < 2) continue;
+        if (isMagnetic && !this.isCurvedMagneticLineVisible(line, iScale)) continue;
         const segGroups = line.closed
           ? Math.min(16, Math.max(4, Math.floor((pts.length - 1) / 8)))
-          : Math.min(4, Math.max(1, Math.floor((pts.length - 1) / 3)));
+          : Math.min(10, Math.max(2, Math.floor((pts.length - 1) / 3)));
         for (let g = 0; g < segGroups; g++) {
           const start = Math.floor((g * (pts.length - 1)) / segGroups);
           const end = Math.floor(((g + 1) * (pts.length - 1)) / segGroups);
           const sub = pts.slice(start, end + 1);
           if (sub.length < 2) continue;
           const midMag = sub[Math.floor(sub.length / 2)].normMag;
-          const bLog = midMag * (0.25 + 0.75 * magneticLogNorm(iMag, 10));
-          const tubeR = isMagnetic ? (0.0038 + 0.022 * bLog) : 0.013;
+          if (!isMagnetic && midMag <= MIN_ELECTRIC_STRENGTH) continue;
+          const bLog = midMag * iScale;
+          const tubeR = isMagnetic ? (0.0038 + 0.022 * bLog) : (0.0038 + 0.019 * midMag);
           const mesh = buildTubeMeshFromPath(gl, sub, tubeR, 6, false);
           if (mesh) chunks.push({ mesh, normMag: midMag });
         }
@@ -1309,20 +1352,27 @@ export class WireEmWebRenderer {
 
     if (!drawFlowPulses) return;
 
-    const iMag = isMagnetic ? Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)) : 1.0;
+    const iMag = isMagnetic
+      ? (this.state.wireShape === WireShape.BAR_MAGNET ? 1.0 : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
+      : 1.0;
+    const iScale = isMagnetic ? magneticLogNorm(iMag, 10) : 1.0;
     this.bindLitMesh(this.sphereMesh);
     for (let li = 0; li < lines.length; li++) {
       const line = lines[li];
+      if (isMagnetic && !this.isCurvedMagneticLineVisible(line, iScale)) continue;
       const pulses = Math.max(1, Math.min(4, Math.floor(line.totalLen / 1.4)));
       for (let pi = 0; pi < pulses; pi++) {
         const dist = (pi / pulses + li * 0.09) * line.totalLen + flowDist;
         const sample = sampleStreamlineAt(line, dist);
         if (!sample) continue;
-        const normMag = Math.max(0, Math.min(1, Math.log1p(sample.mag) / 3.0));
+        if (!isMagnetic && sample.normMag <= MIN_ELECTRIC_STRENGTH) continue;
+        const normMag = isMagnetic
+          ? Math.max(0, Math.min(1, Math.log1p(sample.mag) / 3.0))
+          : sample.normMag;
         colorFn(normMag, this.tmpRgb);
         const ballR = isMagnetic
           ? Math.max(0.018, 0.018 + 0.032 * normMag * (0.35 + 0.65 * iMag))
-          : (0.036 + 0.014 * normMag);
+          : (0.018 + 0.03 * normMag);
         setTranslateScale(this.modelMatrix, sample.x, sample.y, sample.z, ballR, ballR, ballR);
         this.drawLitMesh(this.sphereMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.48);
       }
@@ -1345,8 +1395,10 @@ export class WireEmWebRenderer {
       const iMag = isMagnetic
         ? (this.state.wireShape === WireShape.BAR_MAGNET ? 1.0 : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
         : 1.0;
+      const iScale = isMagnetic ? magneticLogNorm(iMag, 10) : 1.0;
       for (let li = 0; li < lines.length; li++) {
         const line = lines[li];
+        if (isMagnetic && !this.isCurvedMagneticLineVisible(line, iScale)) continue;
         const pulses = line.closed
           ? Math.max(4, Math.min(10, Math.floor(line.totalLen / 1.05)))
           : Math.max(2, Math.min(5, Math.floor(line.totalLen / 1.0)));
@@ -1354,12 +1406,13 @@ export class WireEmWebRenderer {
           const dist = (pi / pulses + li * 0.09) * line.totalLen + flowDist;
           const sample = sampleStreamlineAt(line, dist);
           if (!sample) continue;
+          if (!isMagnetic && sample.normMag <= MIN_ELECTRIC_STRENGTH) continue;
           const normMag = isMagnetic
             ? Math.max(0, Math.min(1, Math.log1p(sample.mag * iMag * 0.5) / 3.2))
-            : Math.max(0, Math.min(1, Math.log1p(sample.mag) / 3.0));
+            : sample.normMag;
           colorFn(normMag, this.tmpRgb);
-          const arrowLen = isMagnetic ? (0.18 + 0.24 * normMag) : (0.22 + 0.14 * normMag);
-          const thickness = isMagnetic ? (0.14 + 0.24 * normMag) : (0.22 + 0.1 * normMag);
+          const arrowLen = isMagnetic ? (0.18 + 0.24 * normMag) : (0.16 + 0.22 * normMag);
+          const thickness = isMagnetic ? (0.14 + 0.24 * normMag) : (0.12 + 0.22 * normMag);
           const dx = sample.dx * dirSign;
           const dy = sample.dy * dirSign;
           const dz = sample.dz * dirSign;
@@ -1455,38 +1508,43 @@ export class WireEmWebRenderer {
 
     // 1. Segmented 3D spherical radial streamtubes in green scale centered at moving charge
     this.bindLitMesh(this.cylinderMesh);
+    const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
     const rStartTube = 0.28;
-    const rEndTube = 2.04;
-    const segCount = 6;
+    const rEndTube = 2.04 * vol;
+    const segCount = Math.max(8, Math.round(7 * vol));
     const segLen = (rEndTube - rStartTube) / segCount;
     for (const d of dirs) {
       for (let si = 0; si < segCount; si++) {
         const segMidR = rStartTube + (si + 0.5) * segLen;
-        const t = Math.max(0, Math.min(1, (segMidR - 0.5) / (1.82 - 0.5)));
-        electricFieldColor(1 - t, this.tmpRgb);
-        this.setOrientedTransform(d.x * segMidR, cy + d.y * segMidR, d.z * segMidR, d.x, d.y, d.z, segLen * 1.02, 0.012);
-        this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24);
+        const eLog = magneticLogNorm(0.25 / (segMidR * segMidR), 10);
+        if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
+        electricFieldColor(eLog, this.tmpRgb);
+        const tubeR = 0.0038 + 0.019 * eLog;
+        this.setOrientedTransform(d.x * segMidR, cy + d.y * segMidR, d.z * segMidR, d.x, d.y, d.z, segLen * 1.02, tubeR);
+        this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24 * (0.35 + 0.65 * eLog));
       }
     }
 
     if (!drawFlowPulses) return;
 
-    // 2. Flowing green balls moving outward (+) or inward (-) along all 3D spherical rays
+    // 2. Flowing green balls moving outward (+) or inward (-) along visible 3D spherical rays
     this.bindLitMesh(this.sphereMesh);
     const rMin = 0.34;
-    const rMax = 2.02;
+    const rMax = Math.min(2.02 * vol, 4.02);
     const rSpan = rMax - rMin;
-    const pulsesPerRay = 2;
+    const pulsesPerRay = Math.max(2, Math.round(2 * vol));
     for (let di = 0; di < dirs.length; di++) {
       const d = dirs[di];
       for (let pi = 0; pi < pulsesPerRay; pi++) {
         let u = (pi / pulsesPerRay + this.eFlowTime / rSpan + di * 0.07) % 1;
         if (u < 0) u += 1;
         const r = rMin + u * rSpan;
-        const t = Math.max(0, Math.min(1, (r - 0.5) / (1.82 - 0.5)));
-        electricFieldColor(1 - t, this.tmpRgb);
+        const eLog = magneticLogNorm(0.25 / (r * r), 10);
+        if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
+        electricFieldColor(eLog, this.tmpRgb);
         const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
-        const ballR = Math.max(0.02, Math.min(0.048, 0.024 + 0.022 * edgeFade));
+        const tubeR = 0.0038 + 0.019 * eLog;
+        const ballR = Math.max(tubeR * 1.35, (0.016 + 0.03 * eLog) * (0.55 + 0.45 * edgeFade));
         setTranslateScale(this.modelMatrix, d.x * r, cy + d.y * r, d.z * r, ballR, ballR, ballR);
         this.drawLitMesh(this.sphereMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.46);
       }
@@ -1520,9 +1578,10 @@ export class WireEmWebRenderer {
       return;
     }
 
-    const pulsesPerRay = 2;
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+    const pulsesPerRay = Math.max(2, Math.round(2 * vol));
     const rMin = 0.34;
-    const rMax = 2.02;
+    const rMax = Math.min(2.02 * vol, 4.02);
     const rSpan = rMax - rMin;
     for (let di = 0; di < dirs.length; di++) {
       const d = dirs[di];
@@ -1531,15 +1590,15 @@ export class WireEmWebRenderer {
         let u = (pi / pulsesPerRay + this.eFlowTime / rSpan + di * 0.07) % 1;
         if (u < 0) u += 1;
         const r = rMin + u * rSpan;
-        const t = Math.max(0, Math.min(1, (r - 0.5) / (1.82 - 0.5)));
-        electricFieldColor(1 - t, this.tmpRgb);
+        const eLog = magneticLogNorm(0.25 / (r * r), 10);
+        if (eLog <= MIN_ELECTRIC_STRENGTH) continue;
+        electricFieldColor(eLog, this.tmpRgb);
         const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
-        const falloff = 0.45 / (r * r);
-        const arrowLen = Math.max(0.12, Math.min(0.48, (0.16 + 0.22 * Math.min(1.3, falloff)) * (0.45 + 0.55 * edgeFade)));
-        const thickness = Math.max(0.14, Math.min(0.34, (0.18 + 0.11 * Math.min(1.3, falloff)) * (0.55 + 0.45 * edgeFade)));
+        const arrowLen = Math.max(0.1, Math.min(0.46, (0.14 + 0.26 * eLog) * (0.45 + 0.55 * edgeFade)));
+        const thickness = Math.max(0.11, Math.min(0.34, (0.12 + 0.2 * eLog) * (0.55 + 0.45 * edgeFade)));
         const baseR = r - sign * arrowLen * 0.5;
         this.setOrientedTransform(d.x * baseR, cy + d.y * baseR, d.z * baseR, dx, dy, dz, arrowLen, thickness);
-        this.drawLitMesh(this.arrowMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 0.96, 0.26 * Math.min(1, falloff));
+        this.drawLitMesh(this.arrowMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 0.96, 0.26 * eLog);
       }
     }
   }
@@ -1563,6 +1622,7 @@ export class WireEmWebRenderer {
   }
 
   buildConcentricRegions() {
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
     const shells = computeShellSurfaceCharges(
       this.state.concentricSphereCount,
       this.state.concentricCharges
@@ -1572,7 +1632,7 @@ export class WireEmWebRenderer {
       const sh = shells[i];
       const qEnc = sh.qOut;
       const rStart = sh.rOut + 0.04;
-      const rEnd = i < shells.length - 1 ? shells[i + 1].rIn - 0.04 : 2.55;
+      const rEnd = i < shells.length - 1 ? shells[i + 1].rIn - 0.04 : 1.66 + 0.9 * vol;
       if (qEnc !== 0 && rEnd > rStart + 0.05) {
         regions.push({ rStart, rEnd, qEnc });
       }
@@ -1619,16 +1679,18 @@ export class WireEmWebRenderer {
 
       this.bindLitMesh(this.cylinderMesh);
       const rSpan = reg.rEnd - reg.rStart;
-      const segCount = Math.max(2, Math.min(5, Math.round(rSpan * 3.5)));
+      const segCount = Math.max(2, Math.min(8, Math.round(rSpan * 3.5)));
       const segLen = rSpan / segCount;
       for (const d of dirs) {
         for (let si = 0; si < segCount; si++) {
           const segMidR = reg.rStart + (si + 0.5) * segLen;
           const eMag = qAbs / (segMidR * segMidR);
           const eNorm = Math.max(0, Math.min(1, Math.log1p(eMag) / Math.log1p(eRef)));
+          if (eNorm <= MIN_ELECTRIC_STRENGTH) continue;
           electricFieldColor(eNorm, this.tmpRgb);
-          this.setOrientedTransform(d.x * segMidR, d.y * segMidR, zPlane + d.z * segMidR, d.x, d.y, d.z, segLen * 1.02, 0.01);
-          this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24);
+          const tubeR = 0.0038 + 0.019 * eNorm;
+          this.setOrientedTransform(d.x * segMidR, d.y * segMidR, zPlane + d.z * segMidR, d.x, d.y, d.z, segLen * 1.02, tubeR);
+          this.drawLitMesh(this.cylinderMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.24 * (0.35 + 0.65 * eNorm));
         }
       }
 
@@ -1645,9 +1707,11 @@ export class WireEmWebRenderer {
           const r = reg.rStart + u * rSpan;
           const eMag = qAbs / (r * r);
           const eNorm = Math.max(0, Math.min(1, Math.log1p(eMag) / Math.log1p(eRef)));
+          if (eNorm <= MIN_ELECTRIC_STRENGTH) continue;
           electricFieldColor(eNorm, this.tmpRgb);
           const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
-          const ballR = Math.max(0.018, Math.min(0.044, 0.02 + 0.022 * edgeFade));
+          const tubeR = 0.0038 + 0.019 * eNorm;
+          const ballR = Math.max(tubeR * 1.35, (0.016 + 0.028 * eNorm) * (0.55 + 0.45 * edgeFade));
           setTranslateScale(this.modelMatrix, d.x * r, d.y * r, zPlane + d.z * r, ballR, ballR, ballR);
           this.drawLitMesh(this.sphereMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 1.0, 0.46);
         }
@@ -1685,11 +1749,12 @@ export class WireEmWebRenderer {
           const r = reg.rStart + u * rSpan;
           const eMag = qAbs / (r * r);
           const eNorm = Math.max(0, Math.min(1, Math.log1p(eMag) / Math.log1p(eRef)));
+          if (eNorm <= MIN_ELECTRIC_STRENGTH) continue;
           electricFieldColor(eNorm, this.tmpRgb);
           const edgeFade = Math.max(0, Math.min(1, Math.min(u / 0.14, (1 - u) / 0.16)));
           const maxLen = Math.min(0.36, rSpan * 0.56);
-          const arrowLen = Math.max(0.11, Math.min(maxLen, (0.14 + 0.18 * eNorm) * (0.45 + 0.55 * edgeFade)));
-          const thickness = Math.max(0.13, Math.min(0.3, (0.16 + 0.11 * eNorm) * (0.55 + 0.45 * edgeFade)));
+          const arrowLen = Math.max(0.1, Math.min(maxLen, (0.12 + 0.22 * eNorm) * (0.45 + 0.55 * edgeFade)));
+          const thickness = Math.max(0.11, Math.min(0.3, (0.12 + 0.18 * eNorm) * (0.55 + 0.45 * edgeFade)));
           const baseR = r - qSign * arrowLen * 0.5;
           this.setOrientedTransform(d.x * baseR, d.y * baseR, zPlane + d.z * baseR, dx, dy, dz, arrowLen, thickness);
           this.drawLitMesh(this.arrowMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], 0.96, 0.26 * eNorm);
@@ -1715,9 +1780,10 @@ export class WireEmWebRenderer {
 
     if (is2D) {
       // 2D Cross-Section potential color bands across cavity, conductor walls, air gaps, and exterior
+      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
       gl.disable(gl.CULL_FACE);
-      const bands = 28;
-      const maxR = 2.45;
+      const bands = Math.round(28 * (0.6 + 0.4 * vol));
+      const maxR = 1.66 + 0.8 * vol;
       for (let bi = 0; bi < bands; bi++) {
         const r0 = (maxR * bi) / bands;
         const r1 = (maxR * (bi + 1)) / bands;
@@ -1758,7 +1824,8 @@ export class WireEmWebRenderer {
     for (let i = 0; i < count; i++) {
       const rStart = CONCENTRIC_SHELLS[i].rOut + 0.06;
       const isOuter = i === count - 1;
-      const rEnd = isOuter ? 2.4 : CONCENTRIC_SHELLS[i + 1].rIn - 0.06;
+      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+      const rEnd = isOuter ? (1.66 + 0.78 * vol) : CONCENTRIC_SHELLS[i + 1].rIn - 0.06;
       const shellSteps = isOuter
         ? Math.max(2, Math.min(5, Math.round(2.4 * density)))
         : (density >= 1.5 ? 2 : 1);
@@ -1810,11 +1877,12 @@ export class WireEmWebRenderer {
   }
 
   buildPointChargeMagneticRingSpecs() {
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
     const vMag = Math.max(0, Math.min(1, Math.abs(this.state.chargeSpeed) / 10));
     const bDensity = this.effectiveMagneticDensity(Math.abs(this.state.chargeSpeed));
     const ringRadii = this.buildIsosurfaceRadii(bDensity).map((r) => 0.38 + (r - 0.5) * 0.88);
-    const yCount = Math.max(3, Math.min(7, Math.round(3.2 * bDensity)));
-    const ySpan = 0.85;
+    const yCount = Math.max(3, Math.min(11, Math.round(3.2 * bDensity * (0.55 + 0.45 * vol))));
+    const ySpan = 0.85 * vol;
     const dyLevels = Array.from({ length: yCount }, (_, i) => -ySpan + (2 * ySpan * i) / (yCount - 1));
     const specs = [];
     for (let ri = 0; ri < ringRadii.length; ri++) {
@@ -1825,6 +1893,7 @@ export class WireEmWebRenderer {
         // Moving point charge |B| ~ |qv| * rho / R^3, log-scaled for thickness & color
         const rawB = (rho / Math.pow(dist, 3)) * 0.145 * vMag;
         const strength = magneticLogNorm(rawB, 12);
+        if (strength <= MIN_MAGNETIC_STRENGTH) continue;
         specs.push({ rho, dy, dist, strength, ri, yi });
       }
     }
@@ -2235,28 +2304,29 @@ export class WireEmWebRenderer {
   buildUniformElectricRays() {
     const eDir = this.state.magnetEFieldDir || { id: 'DOWN_Y', x: 0, y: -1, z: 0 };
     const density = Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
-    const span = 2.4;
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+    const span = 2.4 * vol;
     const rays = [];
 
     if (eDir.id === 'DOWN_Y') {
       const coords = density >= 1.6 ? [-1.7, -0.95, 0, 0.95, 1.7] : density <= 0.7 ? [-1.35, 1.35] : [-1.45, -0.75, 0.75, 1.45];
-      for (const x of coords) {
-        for (const z of coords) {
+      for (const x of coords.map((v) => v * (0.6 + 0.4 * vol))) {
+        for (const z of coords.map((v) => v * (0.6 + 0.4 * vol))) {
           if (Math.abs(x) < 0.42 && Math.abs(z) < 0.3) continue;
           rays.push({ ox: x, oy: 0, oz: z });
         }
       }
     } else if (eDir.id === 'RIGHT_X') {
-      const ys = density >= 1.6 ? [-1.7, -0.85, 0, 0.85, 1.7] : density <= 0.7 ? [-1.2, 1.2] : [-1.45, 0, 1.45];
-      const zs = density >= 1.6 ? [-1.4, -0.6, 0.6, 1.4] : [-1.15, -0.52, 0.52, 1.15];
+      const ys = (density >= 1.6 ? [-1.7, -0.85, 0, 0.85, 1.7] : density <= 0.7 ? [-1.2, 1.2] : [-1.45, 0, 1.45]).map((v) => v * (0.6 + 0.4 * vol));
+      const zs = (density >= 1.6 ? [-1.4, -0.6, 0.6, 1.4] : [-1.15, -0.52, 0.52, 1.15]).map((v) => v * (0.6 + 0.4 * vol));
       for (const y of ys) {
         for (const z of zs) {
           rays.push({ ox: 0, oy: y, oz: z });
         }
       }
     } else {
-      const xs = density >= 1.6 ? [-1.6, -0.8, 0.8, 1.6] : [-1.35, -0.72, 0.72, 1.35];
-      const ys = density >= 1.6 ? [-1.6, -0.6, 0.6, 1.6] : [-1.35, 0, 1.35];
+      const xs = (density >= 1.6 ? [-1.6, -0.8, 0.8, 1.6] : [-1.35, -0.72, 0.72, 1.35]).map((v) => v * (0.6 + 0.4 * vol));
+      const ys = (density >= 1.6 ? [-1.6, -0.6, 0.6, 1.6] : [-1.35, 0, 1.35]).map((v) => v * (0.6 + 0.4 * vol));
       for (const x of xs) {
         for (const y of ys) {
           rays.push({ ox: x, oy: y, oz: 0 });

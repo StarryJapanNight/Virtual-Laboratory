@@ -264,6 +264,7 @@ export function sampleStreamlineAt(line, dist) {
     dy: ty / tLen,
     dz: tz / tLen,
     mag: p0.mag + (p1.mag - p0.mag) * f,
+    normMag: p0.normMag !== undefined ? p0.normMag + (p1.normMag - p0.normMag) * f : 0,
   };
 }
 
@@ -349,13 +350,14 @@ function extractContourSegments(grid, rVals, yVals, threshold) {
  * Computes cached 3D streamlines, arrow grid points, and revolved isosurface contours
  * for Loop and Coil shapes.
  */
-export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
+export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, volumeScale = 1.0) {
   const pathInfo = buildWirePath(shape);
   if (!pathInfo) return null;
 
   const { points, closed, wireRadius } = pathInfo;
   const segs = buildSegments(points, closed);
   const density = Math.max(0.5, Math.min(2.5, densityScale));
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
 
   const evalB = (x, y, z) => evaluateUnitB(x, y, z, segs, shape === WireShape.TOROID ? 0.012 : 0.025);
   const evalE = (x, y, z) => evaluateUnitE(x, y, z, segs, 0.025);
@@ -400,12 +402,17 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
     const bRadiiSeeds = shape === WireShape.LOOP
       ? (density >= 1.6 ? [0.25, 0.62, 0.94] : density <= 0.7 ? [0.45] : [0.32, 0.80])
       : (density >= 1.6 ? [0.24, 0.48, 0.72] : density <= 0.7 ? [0.42] : [0.32, 0.62]);
+    if (vol >= 1.35) bRadiiSeeds.unshift(shape === WireShape.LOOP ? 0.16 : 0.15);
+    if (vol >= 1.9) bRadiiSeeds.unshift(shape === WireShape.LOOP ? 0.09 : 0.08);
 
+    const bMaxSteps = Math.round(165 * vol * 1.45);
+    const bMaxR = 4.0 * vol;
+    const bMaxY = 3.6 * vol;
     for (const rs of bRadiiSeeds) {
       for (let ai = 0; ai < numAz; ai++) {
         const phi = (TWO_PI * ai) / numAz;
         const seed = { x: rs * Math.cos(phi), y: 0, z: -rs * Math.sin(phi) };
-        const line = buildBidirectionalLine(seed, evalB, 0.11, 165, 4.0, 3.6, segs, wireRadius * 0.9);
+        const line = buildBidirectionalLine(seed, evalB, 0.11, bMaxSteps, bMaxR, bMaxY, segs, wireRadius * 0.9);
         if (line.pts.length >= 6) {
           line.totalLen = annotateArcLengths(line.pts);
           bLines.push(line);
@@ -417,6 +424,8 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
   // 2. Electric Streamlines
   const eLines = [];
   const eAz = Math.max(4, Math.min(12, Math.round(6 * (0.6 + 0.4 * density))));
+  const eMaxR = 2.6 * vol;
+  const eMaxY = 2.25 * vol;
   if (shape === WireShape.TOROID) {
     const majorR = 1.25;
     const minorR = 0.42;
@@ -428,7 +437,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
         const rr = majorR + (minorR + wireRadius + 0.08) * Math.cos(alpha);
         const yy = (minorR + wireRadius + 0.08) * Math.sin(alpha);
         const seed = { x: rr * cx, y: yy, z: rr * sz };
-        const pts = integrateStreamline(seed, evalE, 0.11, 18, 2.7, 2.2, segs, wireRadius * 0.95, false);
+        const pts = integrateStreamline(seed, evalE, 0.11, Math.round(18 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
           eLines.push({ pts, closed: false, totalLen });
@@ -445,7 +454,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
         const rr = R + (wireRadius + 0.08) * Math.cos(alpha);
         const yy = (wireRadius + 0.08) * Math.sin(alpha);
         const seed = { x: rr * cx, y: yy, z: rr * sz };
-        const pts = integrateStreamline(seed, evalE, 0.11, 22, 2.6, 2.2, segs, wireRadius * 0.95, false);
+        const pts = integrateStreamline(seed, evalE, 0.11, Math.round(22 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
           eLines.push({ pts, closed: false, totalLen });
@@ -464,7 +473,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
         const phi = (TWO_PI * ai) / eAz + ti * 0.35;
         const ux = Math.cos(phi), uz = -Math.sin(phi);
         const seed = { x: (rad + wireRadius + 0.10) * ux, y: pTurn.y, z: (rad + wireRadius + 0.10) * uz };
-        const pts = integrateStreamline(seed, evalE, 0.11, 18, 2.6, 2.3, segs, wireRadius * 0.95, false);
+        const pts = integrateStreamline(seed, evalE, 0.11, Math.round(18 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
           eLines.push({ pts, closed: false, totalLen });
@@ -598,11 +607,12 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm) {
 export const TWO_CHARGE_SEPARATION = 1.05;
 export const TWO_CHARGE_RADIUS = 0.2;
 
-export function buildTwoChargesFieldData(pairType, densityScale) {
+export function buildTwoChargesFieldData(pairType, densityScale, volumeScale = 1.0) {
   const sep = TWO_CHARGE_SEPARATION;
   const q1 = pairType.q1;
   const q2 = pairType.q2;
   const density = Math.max(0.5, Math.min(2.5, densityScale));
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
 
   const evalE = (x, y, z) => {
     const dx1 = x + sep;
@@ -619,7 +629,7 @@ export function buildTwoChargesFieldData(pairType, densityScale) {
 
   const traceChargeLine = (seed, dirSign) => {
     const stepLen = 0.075;
-    const maxSteps = 95;
+    const maxSteps = Math.round(95 * vol);
     const stopR = TWO_CHARGE_RADIUS * 1.02;
     const pts = [{ x: seed.x, y: seed.y, z: seed.z, mag: evalE(seed.x, seed.y, seed.z).mag }];
     let x = seed.x, y = seed.y, z = seed.z;
@@ -643,7 +653,7 @@ export function buildTwoChargesFieldData(pairType, densityScale) {
       y += stepLen * uy2;
       z += stepLen * uz2;
 
-      if (Math.abs(x) > 2.65 || Math.hypot(y, z) > 2.35) break;
+      if (Math.abs(x) > 2.65 * vol || Math.hypot(y, z) > 2.35 * vol) break;
       const mag = evalE(x, y, z).mag;
       pts.push({ x, y, z, mag });
       if (step > 2 && (Math.hypot(x + sep, y, z) < stopR || Math.hypot(x - sep, y, z) < stopR)) {
@@ -846,8 +856,9 @@ export function evaluateBarMagnetB(x, y, z, orientationSign = 1) {
   };
 }
 
-export function buildBarMagnetFieldData(densityScale) {
+export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
   const density = Math.max(0.5, Math.min(2.5, densityScale));
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
   const segs = getBarMagnetSegments();
   const evalB = (x, y, z) => evaluateUnitB(x, y, z, segs, 0.015);
 
@@ -858,18 +869,28 @@ export function buildBarMagnetFieldData(densityScale) {
 
   const bLines = [];
   const numAz = Math.max(4, Math.min(7, Math.round(4.5 * (0.65 + 0.35 * density))));
-  const sideRadii = density >= 1.6
+  const baseSideRadii = density >= 1.6
     ? [0.92, 1.32, 1.74, 2.16]
     : density <= 0.7
       ? [1.15, 1.78]
       : [1.02, 1.52, 2.02];
+  const sideRadii = [...baseSideRadii];
+  const maxOuterSideR = baseSideRadii[baseSideRadii.length - 1] * vol;
+  const extraStep = density >= 1.6 ? 0.58 : 0.72;
+  for (let rExtra = baseSideRadii[baseSideRadii.length - 1] + extraStep; rExtra <= maxOuterSideR + 0.05; rExtra += extraStep) {
+    sideRadii.push(Math.round(rExtra * 100) / 100);
+  }
+
+  const maxSteps = Math.round(220 * vol * 1.45);
+  const maxR = 4.2 * vol;
+  const maxY = 3.5 * vol;
 
   // Clean 3D closed dipole loops exiting top N (+Y), arching widely around magnet, and entering bottom S (-Y)
   for (const rs of sideRadii) {
     for (let ai = 0; ai < numAz; ai++) {
       const phi = (TWO_PI * ai) / numAz + 0.45;
       const seed = { x: rs * Math.cos(phi), y: 0, z: -rs * Math.sin(phi) };
-      const line = buildBidirectionalLine(seed, evalB, 0.085, 220, 4.2, 3.5, segs, 0, insideMagnet);
+      const line = buildBidirectionalLine(seed, evalB, 0.085, maxSteps, maxR, maxY, segs, 0, insideMagnet);
       if (line.pts.length >= 6) {
         line.totalLen = annotateArcLengths(line.pts);
         bLines.push(line);
@@ -879,11 +900,12 @@ export function buildBarMagnetFieldData(densityScale) {
 
   // Symmetric polar axis & tight inner polar plumes exiting top N and entering bottom S
   const poleAz = 4;
+  const poleSteps = Math.round(15 * vol);
   for (let ai = 0; ai < poleAz; ai++) {
     const phi = (TWO_PI * ai) / poleAz + 0.45;
     const pr = 0.11;
     const seedN = { x: pr * Math.cos(phi), y: halfH + 0.04, z: -pr * Math.sin(phi) };
-    const ptsN = integrateStreamline(seedN, evalB, 0.085, 15, 4.2, 2.6, segs, 0, false, insideMagnet);
+    const ptsN = integrateStreamline(seedN, evalB, 0.085, poleSteps, maxR, maxY, segs, 0, false, insideMagnet);
     if (ptsN.length >= 4) {
       bLines.push({ pts: ptsN, closed: false, totalLen: annotateArcLengths(ptsN) });
     }
@@ -896,9 +918,9 @@ export function buildBarMagnetFieldData(densityScale) {
         return { x: -f.x, y: -f.y, z: -f.z, mag: f.mag };
       },
       0.085,
-      15,
-      4.2,
-      2.6,
+      poleSteps,
+      maxR,
+      maxY,
       segs,
       0,
       false,
@@ -911,7 +933,8 @@ export function buildBarMagnetFieldData(densityScale) {
   }
 
   // Central polar axis exiting N and entering S
-  const axisN = integrateStreamline({ x: 0, y: halfH + 0.04, z: 0 }, evalB, 0.085, 13, 4.2, 3.5, segs, 0, false, insideMagnet);
+  const axisSteps = Math.round(13 * vol);
+  const axisN = integrateStreamline({ x: 0, y: halfH + 0.04, z: 0 }, evalB, 0.085, axisSteps, maxR, maxY, segs, 0, false, insideMagnet);
   if (axisN.length >= 4) bLines.push({ pts: axisN, closed: false, totalLen: annotateArcLengths(axisN) });
 
   const axisS = integrateStreamline(
@@ -921,9 +944,9 @@ export function buildBarMagnetFieldData(densityScale) {
       return { x: -f.x, y: -f.y, z: -f.z, mag: f.mag };
     },
     0.085,
-    13,
-    4.2,
-    3.5,
+    axisSteps,
+    maxR,
+    maxY,
     segs,
     0,
     false,
