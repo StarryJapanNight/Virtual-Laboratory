@@ -423,7 +423,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
 
   // 2. Electric Streamlines
   const eLines = [];
-  const eAz = Math.max(4, Math.min(12, Math.round(6 * (0.6 + 0.4 * density))));
+  const eAz = Math.max(8, Math.min(24, Math.round(12 * (0.6 + 0.4 * density))));
   const eMaxR = 2.6 * vol;
   const eMaxY = 2.25 * vol;
   if (shape === WireShape.TOROID) {
@@ -666,7 +666,7 @@ export function buildTwoChargesFieldData(pairType, densityScale, volumeScale = 1
 
   // 1. Electric Streamlines
   const eLines = [];
-  const numAz = Math.max(4, Math.min(10, Math.round(6 * (0.65 + 0.35 * density))));
+  const numAz = Math.max(8, Math.min(20, Math.round(12 * (0.65 + 0.35 * density))));
   const seedR = TWO_CHARGE_RADIUS + 0.035;
 
   const pushShellLines = (cx, polarAngles, axisDir, traceSign) => {

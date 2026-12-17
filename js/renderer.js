@@ -10,7 +10,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=11';
+} from './fieldSolver.js?v=14';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js';
 import {
   buildAnnulusMeshXY,
@@ -1004,7 +1004,7 @@ export class WireEmWebRenderer {
     const sign = s.chargePolarity.sign;
     const density = Math.max(0.5, Math.min(2.5, s.vectorDensityScale));
     const yLevels = this.buildYLevels(density);
-    const numAzimuth = Math.max(4, Math.min(14, Math.round(6 * (0.55 + 0.45 * density))));
+    const numAzimuth = Math.max(8, Math.min(28, Math.round(12 * (0.55 + 0.45 * density))));
 
     this.bindLitMesh(this.cylinderMesh);
     const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
@@ -1159,7 +1159,7 @@ export class WireEmWebRenderer {
     const lamNorm = 0.65;
     const density = Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
     const yLevels = this.buildYLevels(density);
-    const numAzimuth = Math.max(4, Math.min(14, Math.round(6 * (0.55 + 0.45 * density))));
+    const numAzimuth = Math.max(8, Math.min(28, Math.round(12 * (0.55 + 0.45 * density))));
 
     if (!flowing) {
       const radii = this.buildIsosurfaceRadii(density);
@@ -1503,7 +1503,7 @@ export class WireEmWebRenderer {
     const s = this.state;
     const cy = this.pointChargeY;
     const density = 1.0;
-    const dirCount = Math.max(10, Math.min(44, Math.round(18 * density)));
+    const dirCount = Math.max(20, Math.min(88, Math.round(36 * density)));
     const dirs = this.buildFibonacciDirections(dirCount);
 
     // 1. Segmented 3D spherical radial streamtubes in green scale centered at moving charge
@@ -1556,7 +1556,7 @@ export class WireEmWebRenderer {
     const cy = this.pointChargeY;
     const sign = this.state.chargePolarity.sign;
     const density = 1.0;
-    const dirCount = Math.max(10, Math.min(44, Math.round(18 * density)));
+    const dirCount = Math.max(20, Math.min(88, Math.round(36 * density)));
     const dirs = this.buildFibonacciDirections(dirCount);
 
     if (!flowing) {
@@ -1642,7 +1642,7 @@ export class WireEmWebRenderer {
 
   buildConcentricDirections(dirCount, regionIdx, is2D) {
     if (is2D) {
-      const n2d = Math.max(10, Math.min(32, Math.round(dirCount * 0.72)));
+      const n2d = Math.max(20, Math.min(64, Math.round(dirCount * 0.72)));
       const phase = regionIdx * 0.21;
       const dirs = new Array(n2d);
       for (let i = 0; i < n2d; i++) {
@@ -1674,7 +1674,7 @@ export class WireEmWebRenderer {
       const reg = regions[rgi];
       const qAbs = Math.abs(reg.qEnc);
       const qSign = Math.sign(reg.qEnc);
-      const dirCount = Math.max(10, Math.min(44, Math.round((12 + 3.2 * Math.min(6, qAbs)) * density)));
+      const dirCount = Math.max(20, Math.min(88, Math.round((24 + 6.4 * Math.min(6, qAbs)) * density)));
       const dirs = this.buildConcentricDirections(dirCount, rgi, is2D);
 
       this.bindLitMesh(this.cylinderMesh);
@@ -1732,7 +1732,7 @@ export class WireEmWebRenderer {
       const reg = regions[rgi];
       const qAbs = Math.abs(reg.qEnc);
       const qSign = Math.sign(reg.qEnc);
-      const dirCount = Math.max(10, Math.min(44, Math.round((12 + 3.2 * Math.min(6, qAbs)) * density)));
+      const dirCount = Math.max(20, Math.min(88, Math.round((24 + 6.4 * Math.min(6, qAbs)) * density)));
       const dirs = this.buildConcentricDirections(dirCount, rgi, is2D);
       const rSpan = reg.rEnd - reg.rStart;
       const pulsesPerRay = rSpan > 0.7 ? 2 : 1;
@@ -2311,24 +2311,44 @@ export class WireEmWebRenderer {
     const rays = [];
 
     if (eDir.id === 'DOWN_Y') {
-      const coords = density >= 1.6 ? [-1.7, -0.95, 0, 0.95, 1.7] : density <= 0.7 ? [-1.35, 1.35] : [-1.45, -0.75, 0.75, 1.45];
+      const coords = density >= 1.6
+        ? [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75, 1.25, 1.75]
+        : density <= 0.7
+          ? [-1.45, -0.5, 0.5, 1.45]
+          : [-1.6, -0.96, -0.32, 0.32, 0.96, 1.6];
       for (const x of coords.map((v) => v * (0.6 + 0.4 * vol))) {
         for (const z of coords.map((v) => v * (0.6 + 0.4 * vol))) {
-          if (Math.abs(x) < 0.42 && Math.abs(z) < 0.3) continue;
+          if (Math.abs(x) < 0.56 && Math.abs(z) < 0.32) continue;
           rays.push({ ox: x, oy: 0, oz: z });
         }
       }
     } else if (eDir.id === 'RIGHT_X') {
-      const ys = (density >= 1.6 ? [-1.7, -0.85, 0, 0.85, 1.7] : density <= 0.7 ? [-1.2, 1.2] : [-1.45, 0, 1.45]).map((v) => v * (0.6 + 0.4 * vol));
-      const zs = (density >= 1.6 ? [-1.4, -0.6, 0.6, 1.4] : [-1.15, -0.52, 0.52, 1.15]).map((v) => v * (0.6 + 0.4 * vol));
+      const ys = (density >= 1.6
+        ? [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75, 1.25, 1.75]
+        : density <= 0.7
+          ? [-1.35, -0.45, 0.45, 1.35]
+          : [-1.55, -0.93, -0.31, 0.31, 0.93, 1.55]
+      ).map((v) => v * (0.6 + 0.4 * vol));
+      const zs = (density >= 1.6
+        ? [-1.45, -0.87, -0.29, 0.29, 0.87, 1.45]
+        : [-1.2, -0.42, 0.42, 1.2]
+      ).map((v) => v * (0.6 + 0.4 * vol));
       for (const y of ys) {
         for (const z of zs) {
           rays.push({ ox: 0, oy: y, oz: z });
         }
       }
     } else {
-      const xs = (density >= 1.6 ? [-1.6, -0.8, 0.8, 1.6] : [-1.35, -0.72, 0.72, 1.35]).map((v) => v * (0.6 + 0.4 * vol));
-      const ys = (density >= 1.6 ? [-1.6, -0.6, 0.6, 1.6] : [-1.35, 0, 1.35]).map((v) => v * (0.6 + 0.4 * vol));
+      const xs = (density >= 1.6
+        ? [-1.65, -1.1, -0.55, 0, 0.55, 1.1, 1.65]
+        : [-1.45, -0.87, -0.29, 0.29, 0.87, 1.45]
+      ).map((v) => v * (0.6 + 0.4 * vol));
+      const ys = (density >= 1.6
+        ? [-1.65, -1.1, -0.55, 0, 0.55, 1.1, 1.65]
+        : density <= 0.7
+          ? [-1.2, 0, 1.2]
+          : [-1.45, -0.48, 0.48, 1.45]
+      ).map((v) => v * (0.6 + 0.4 * vol));
       for (const x of xs) {
         for (const y of ys) {
           rays.push({ ox: x, oy: y, oz: 0 });
