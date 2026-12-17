@@ -254,7 +254,7 @@
 
         <div class="particle-vector-legend">
           <span class="pv-item"><span class="pv-dot pv-v"></span> <b>v</b> Velocity</span>
-          <span class="pv-item"><span class="pv-dot pv-f"></span> <b>F</b> = q(E + v × B)</span>
+          <span class="pv-item"><span class="pv-dot pv-f"></span> <b>F</b> = q(v × B)</span>
         </div>
       </div>
 
@@ -307,13 +307,13 @@
         <div class="slider-header">
           <span class="control-label">⚡ Wire Current (I)</span>
           <div class="slider-actions">
-            <span id="current-readout" class="mono gold">+5.0 A  ↑ +Y</span>
+            <span id="current-readout" class="mono gold">+4.0 A  ↑ +Y</span>
             <button id="btn-flip" class="mini-btn" type="button">⇅ Flip</button>
             <button id="btn-zero" class="mini-btn" type="button">↺ 0</button>
           </div>
         </div>
         <div class="current-slider-wrap">
-          <input id="slider-current" type="range" min="-10" max="10" step="0.1" value="5" list="current-ticks" />
+          <input id="slider-current" type="range" min="-10" max="10" step="0.1" value="4" list="current-ticks" />
           <datalist id="current-ticks"></datalist>
           <div id="current-notches" class="slider-notches" aria-hidden="true"></div>
         </div>
@@ -356,6 +356,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=14"></script>
+  <script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>

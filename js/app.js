@@ -11,7 +11,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=14';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=15';
 import { HollowSphereProfile } from './hollowProfile.js?v=3';
 import { RightHandRuleAxes } from './rhrAxes.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
@@ -20,7 +20,7 @@ const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
 
 const state = {
-  currentAmps: 5.0,
+  currentAmps: 4.0,
   chargeSpeed: 5.0,
   chargePolarity: ChargePolarity.POSITIVE,
   testChargePolarity: ChargePolarity.POSITIVE,
@@ -72,6 +72,7 @@ const btnDropDemo = document.getElementById('btn-drop-demo');
 const btnClearParticles = document.getElementById('btn-clear-particles');
 const dropSpeedReadout = document.getElementById('drop-speed-readout');
 const sliderDropSpeed = document.getElementById('slider-drop-speed');
+const magnetEFieldRow = document.getElementById('magnet-efield-row');
 const magnetEFieldPills = document.getElementById('magnet-efield-pills');
 const magnetEFieldHint = document.getElementById('magnet-efield-hint');
 const currentSliderBlock = document.getElementById('current-slider-block');
@@ -189,6 +190,9 @@ const readoutV = document.getElementById('readout-v');
 const readoutCarriers = document.getElementById('readout-carriers');
 
 function syncUiFromState() {
+  if (state.wireShape === WireShape.BAR_MAGNET) {
+    state.showElectricField = false;
+  }
   toggleE.checked = state.showElectricField;
   toggleE.closest('.field-toggle').classList.toggle('active', state.showElectricField);
   toggleB.checked = state.showMagneticField;
@@ -238,7 +242,11 @@ function syncUiFromState() {
   const isTwoCharges = state.wireShape === WireShape.TWO_CHARGES;
   const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
   const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
+  if (isBarMagnet) {
+    state.showElectricField = false;
+  }
   const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere;
+  toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
   singlePolarityRow.classList.toggle('hidden', isTwoCharges || isBarMagnet || isHollowSphere);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
@@ -306,8 +314,9 @@ function syncUiFromState() {
       : `${state.dropSpeed.toFixed(1)} m/s ${state.dropVelocityDir.label}`;
     sliderDropSpeed.value = String(state.dropVelocityDir.id === 'REST' ? 0 : state.dropSpeed);
 
-    magnetEFieldPills.classList.toggle('hidden', !state.showElectricField);
-    magnetEFieldHint.classList.toggle('hidden', state.showElectricField);
+    magnetEFieldRow.classList.add('hidden');
+    magnetEFieldPills.classList.add('hidden');
+    magnetEFieldHint.classList.add('hidden');
   }
 
   const driftDir = state.currentAmps * state.chargePolarity.sign;
@@ -347,9 +356,7 @@ function syncUiFromState() {
     readoutB.textContent = state.showMagneticField
       ? `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
       : 'B = 0  (B-Field toggled off for test charge)';
-    readoutE.textContent = state.showElectricField
-      ? `E = Uniform field (${state.magnetEFieldDir.label}) → F_E = qE`
-      : 'E = 0  (toggle E-Field ON to add uniform electric force)';
+    readoutE.textContent = 'E = 0  (pure magnetic dipole field)';
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
       const qLabel = telem.sign > 0 ? '+q' : '−q';
@@ -433,9 +440,7 @@ function syncUiFromState() {
   readoutV.classList.toggle('hidden', !state.showEquipotentials);
   if (state.showEquipotentials) {
     if (state.wireShape === WireShape.BAR_MAGNET) {
-      readoutV.textContent = state.showElectricField
-        ? `V = −E·r  (equipotential planes ⊥ ${state.magnetEFieldDir.label})`
-        : 'V = 0  (turn E-Field ON for uniform electric potential)';
+      readoutV.textContent = 'V = 0  (no electric field for bar magnet)';
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
       readoutV.textContent = 'V(r) = Σ k_e q_i / max(r, R_i)  (constant inside R₁, continuous across shells)';
     } else if (state.wireShape === WireShape.TWO_CHARGES) {
@@ -477,7 +482,7 @@ function syncUiFromState() {
 
 // Event listeners
 toggleE.addEventListener('change', () => {
-  state.showElectricField = toggleE.checked;
+  state.showElectricField = state.wireShape === WireShape.BAR_MAGNET ? false : toggleE.checked;
   syncUiFromState();
 });
 
@@ -509,6 +514,9 @@ function applyShapeSelection(nextShape) {
     state.showEquipotentials = true;
     state.concentricViewMode = '2D';
   } else {
+    if (state.wireShape === WireShape.STRAIGHT) {
+      state.currentAmps = 4.0;
+    }
     state.showElectricField = false;
     state.showMagneticField = true;
     state.showEquipotentials = false;

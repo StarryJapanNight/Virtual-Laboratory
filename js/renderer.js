@@ -97,7 +97,7 @@ export class WireEmWebRenderer {
     this.gl = gl;
 
     this.state = {
-      currentAmps: 5.0,
+      currentAmps: 4.0,
       chargeSpeed: 5.0,
       chargePolarity: ChargePolarity.POSITIVE,
       testChargePolarity: ChargePolarity.POSITIVE,
@@ -289,6 +289,9 @@ export class WireEmWebRenderer {
       this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
     }
     Object.assign(this.state, partial);
+    if (this.state.wireShape === WireShape.BAR_MAGNET) {
+      this.state.showElectricField = false;
+    }
   }
 
   orbitBy(deltaYawDeg, deltaPitchDeg) {
@@ -2108,7 +2111,7 @@ export class WireEmWebRenderer {
     const E_ACCEL = 1.45;
     const B_LORENTZ_SCALE = 3.8;
     const eDir = s.magnetEFieldDir || { x: 0, y: -1, z: 0 };
-    const eActive = s.showElectricField;
+    const eActive = false;
     const bActive = s.showMagneticField;
 
     const ex = eActive ? eDir.x * E_ACCEL : 0;
