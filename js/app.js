@@ -1,0 +1,829 @@
+import {
+  CameraPreset,
+  ChargePolarity,
+  computeShellSurfaceCharges,
+  DropVelocityDir,
+  electricFieldVoltsPerMeter,
+  magneticFieldMicroTesla,
+  MagnetEFieldDir,
+  MagnetOrientation,
+  TwoChargePair,
+  VisualizationMode,
+  WireShape,
+} from './physics.js';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js';
+import { HollowSphereProfile } from './hollowProfile.js?v=3';
+import { RightHandRuleAxes } from './rhrAxes.js';
+import { SHAPE_OPTIONS } from './shapePreviews.js';
+
+const canvas = document.getElementById('gl-canvas');
+const renderer = new WireEmWebRenderer(canvas);
+
+const state = {
+  currentAmps: 5.0,
+  chargeSpeed: 0.0,
+  chargePolarity: ChargePolarity.POSITIVE,
+  testChargePolarity: ChargePolarity.POSITIVE,
+  dropVelocityDir: DropVelocityDir.PLUS_X,
+  dropSpeed: 3.0,
+  magnetEFieldDir: MagnetEFieldDir.DOWN_Y,
+  dropModeActive: true,
+  twoChargePair: TwoChargePair.DIPOLE,
+  magnetOrientation: MagnetOrientation.NORTH_UP,
+  concentricSphereCount: 3,
+  concentricCharges: [2, -3, 1],
+  concentricViewMode: '3D',
+  hollowGraphExpanded: false,
+  wireShape: WireShape.STRAIGHT,
+  visualizationMode: VisualizationMode.COMBINED,
+  showElectricField: false,
+  showMagneticField: true,
+  showEquipotentials: false,
+  isPaused: false,
+  vectorDensityScale: 1.0,
+  zoomFactor: 1.0,
+};
+
+// DOM references
+const toggleE = document.getElementById('toggle-e');
+const toggleB = document.getElementById('toggle-b');
+const toggleV = document.getElementById('toggle-v');
+const selectShape = document.getElementById('select-shape');
+const shapeDropdown = document.getElementById('shape-dropdown');
+const shapeDropdownBtn = document.getElementById('shape-dropdown-btn');
+const shapeTriggerPreview = document.getElementById('shape-trigger-preview');
+const shapeTriggerLabel = document.getElementById('shape-trigger-label');
+const shapeDropdownMenu = document.getElementById('shape-dropdown-menu');
+const singlePolarityRow = document.getElementById('single-polarity-row');
+const pairPolarityRow = document.getElementById('pair-polarity-row');
+const magnetPolarityRow = document.getElementById('magnet-polarity-row');
+const barMagnetParticlePanel = document.getElementById('bar-magnet-particle-panel');
+const concentricSpheresPanel = document.getElementById('concentric-spheres-panel');
+const sphereQRows = [0, 1, 2].map((i) => document.getElementById(`sphere-q-row-${i}`));
+const sphereQSliders = [0, 1, 2].map((i) => document.getElementById(`slider-sphere-q-${i}`));
+const sphereQReadouts = [0, 1, 2].map((i) => document.getElementById(`sphere-q-readout-${i}`));
+const btnDropMode = document.getElementById('btn-drop-mode');
+const btnDropDemo = document.getElementById('btn-drop-demo');
+const btnClearParticles = document.getElementById('btn-clear-particles');
+const dropSpeedReadout = document.getElementById('drop-speed-readout');
+const sliderDropSpeed = document.getElementById('slider-drop-speed');
+const magnetEFieldPills = document.getElementById('magnet-efield-pills');
+const magnetEFieldHint = document.getElementById('magnet-efield-hint');
+const currentSliderBlock = document.getElementById('current-slider-block');
+const speedSliderBlock = document.getElementById('speed-slider-block');
+const rhrCard = document.getElementById('rhr-card');
+const rhrAxes = new RightHandRuleAxes(
+  document.getElementById('rhr-svg'),
+  document.getElementById('rhr-eq')
+);
+const hollowProfileCard = document.getElementById('hollow-profile-card');
+const btnHollowExpand = document.getElementById('btn-hollow-expand');
+const hollowProfile = new HollowSphereProfile(
+  document.getElementById('hollow-profile-svg'),
+  document.getElementById('hollow-profile-sub')
+);
+const btnPause = document.getElementById('btn-pause');
+const pauseIcon = document.getElementById('pause-icon');
+const btnInfo = document.getElementById('btn-info');
+const infoCard = document.getElementById('physics-info-card');
+const carrierLabel = document.getElementById('carrier-label');
+const currentReadout = document.getElementById('current-readout');
+const speedReadout = document.getElementById('speed-readout');
+const densityReadout = document.getElementById('density-readout');
+const zoomReadout = document.getElementById('zoom-readout');
+const sliderCurrent = document.getElementById('slider-current');
+const sliderSpeed = document.getElementById('slider-speed');
+const currentTicks = document.getElementById('current-ticks');
+const currentNotches = document.getElementById('current-notches');
+const speedNotches = document.getElementById('speed-notches');
+const sliderDensity = document.getElementById('slider-density');
+
+for (let v = -10; v <= 10; v++) {
+  const opt = document.createElement('option');
+  opt.value = String(v);
+  currentTicks.appendChild(opt);
+}
+
+function populateSliderNotches(container) {
+  for (let v = -10; v <= 10; v++) {
+    const item = document.createElement('span');
+    const isZero = v === 0;
+    const isMajor = v % 5 === 0;
+    item.className = `notch-item${isMajor ? ' major' : ''}${isZero ? ' zero' : ''}`;
+
+    const tick = document.createElement('span');
+    tick.className = 'notch-tick';
+    item.appendChild(tick);
+
+    if (isMajor) {
+      const lbl = document.createElement('span');
+      lbl.className = 'notch-label';
+      lbl.textContent = v > 0 ? `+${v}` : String(v);
+      item.appendChild(lbl);
+    }
+    container.appendChild(item);
+  }
+}
+
+populateSliderNotches(currentNotches);
+populateSliderNotches(speedNotches);
+const sliderZoom = document.getElementById('slider-zoom');
+const optionMetaById = new Map(SHAPE_OPTIONS.map((opt) => [opt.id, opt]));
+
+function setShapeMenuOpen(open) {
+  shapeDropdownMenu.classList.toggle('hidden', !open);
+  shapeDropdownBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function populateShapeDropdown() {
+  shapeDropdownMenu.textContent = '';
+  for (const opt of SHAPE_OPTIONS) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'shape-option';
+    item.dataset.shape = opt.id;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', opt.id === state.wireShape ? 'true' : 'false');
+
+    const thumb = document.createElement('span');
+    thumb.className = 'shape-preview-thumb';
+    thumb.innerHTML = opt.svg;
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'shape-option-text';
+    const title = document.createElement('span');
+    title.className = 'shape-option-title';
+    title.textContent = opt.label;
+    const hint = document.createElement('span');
+    hint.className = 'shape-option-hint';
+    hint.textContent = opt.hint;
+    textWrap.appendChild(title);
+    textWrap.appendChild(hint);
+
+    const check = document.createElement('span');
+    check.className = 'shape-option-check';
+    check.textContent = '✓';
+
+    item.appendChild(thumb);
+    item.appendChild(textWrap);
+    item.appendChild(check);
+    item.addEventListener('click', () => {
+      setShapeMenuOpen(false);
+      applyShapeSelection(opt.id);
+    });
+    shapeDropdownMenu.appendChild(item);
+  }
+}
+
+populateShapeDropdown();
+
+const readoutB = document.getElementById('readout-b');
+const readoutE = document.getElementById('readout-e');
+const readoutV = document.getElementById('readout-v');
+const readoutCarriers = document.getElementById('readout-carriers');
+
+function syncUiFromState() {
+  toggleE.checked = state.showElectricField;
+  toggleE.closest('.field-toggle').classList.toggle('active', state.showElectricField);
+  toggleB.checked = state.showMagneticField;
+  toggleB.closest('.field-toggle').classList.toggle('active', state.showMagneticField);
+  toggleV.checked = state.showEquipotentials;
+  toggleV.closest('.field-toggle').classList.toggle('active', state.showEquipotentials);
+  selectShape.value = state.wireShape;
+
+  const activeMeta = optionMetaById.get(state.wireShape);
+  if (activeMeta) {
+    shapeTriggerPreview.innerHTML = activeMeta.svg;
+    shapeTriggerLabel.textContent = activeMeta.label;
+  }
+  shapeDropdownMenu.querySelectorAll('.shape-option').forEach((item) => {
+    const isSel = item.dataset.shape === state.wireShape;
+    item.classList.toggle('active', isSel);
+    item.setAttribute('aria-selected', isSel ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('.polarity-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.polarity === state.chargePolarity.id);
+  });
+
+  document.querySelectorAll('.pair-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.pair === state.twoChargePair.id);
+  });
+
+  document.querySelectorAll('.magnet-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.magnet === state.magnetOrientation.id);
+  });
+
+  const isPointCharge = state.wireShape === WireShape.POINT_CHARGE;
+  const isTwoCharges = state.wireShape === WireShape.TWO_CHARGES;
+  const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
+  const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
+  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere;
+  singlePolarityRow.classList.toggle('hidden', isTwoCharges || isBarMagnet || isHollowSphere);
+  pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
+  magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
+  barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
+  concentricSpheresPanel.classList.toggle('hidden', !isHollowSphere);
+  canvas.classList.toggle('drop-cursor', isBarMagnet && state.dropModeActive);
+  currentSliderBlock.classList.toggle('hidden', !hasWire);
+  speedSliderBlock.classList.toggle('hidden', !isPointCharge);
+  rhrCard.classList.toggle('hidden', !isPointCharge);
+  hollowProfileCard.classList.toggle('hidden', !isHollowSphere);
+  if (isPointCharge) {
+    rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
+  }
+  if (isHollowSphere) {
+    document.querySelectorAll('.concentric-view-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.concentricView === state.concentricViewMode);
+    });
+    document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
+      btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
+    });
+    const shells = computeShellSurfaceCharges(state.concentricSphereCount, state.concentricCharges);
+    const fmtQ = (val) => (val > 0 ? `+${val}` : String(val));
+    for (let i = 0; i < 3; i++) {
+      sphereQRows[i].classList.toggle('hidden', i >= state.concentricSphereCount);
+      if (i < shells.length) {
+        const sh = shells[i];
+        sphereQSliders[i].value = String(sh.qNet);
+        sphereQReadouts[i].textContent = `${fmtQ(sh.qNet)} q · in:${fmtQ(sh.qIn)} / out:${fmtQ(sh.qOut)}`;
+        sphereQReadouts[i].className = `mono ${sh.qNet > 0 ? 'shell-q-pos' : sh.qNet < 0 ? 'shell-q-neg' : 'shell-q-zero'}`;
+      }
+    }
+    hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
+    btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
+    btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
+    btnHollowExpand.setAttribute('aria-expanded', state.hollowGraphExpanded ? 'true' : 'false');
+    hollowProfile.update(
+      state.concentricSphereCount,
+      state.concentricCharges,
+      state.showElectricField,
+      state.showEquipotentials,
+      state.hollowGraphExpanded
+    );
+  }
+
+  if (isBarMagnet) {
+    btnDropMode.classList.toggle('active', state.dropModeActive);
+    btnDropMode.textContent = state.dropModeActive ? 'Click 3D: ON' : 'Click 3D: OFF';
+    const pCount = renderer.getDroppedParticleCount();
+    btnClearParticles.textContent = `Clear (${pCount})`;
+
+    document.querySelectorAll('.test-polarity-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.testPolarity === state.testChargePolarity.id);
+    });
+    document.querySelectorAll('.drop-vel-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.velDir === state.dropVelocityDir.id);
+    });
+    document.querySelectorAll('.efield-dir-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.efieldDir === state.magnetEFieldDir.id);
+    });
+
+    const isRest = state.dropVelocityDir.id === 'REST' || state.dropSpeed <= 0.05;
+    dropSpeedReadout.textContent = isRest
+      ? '0.0 m/s (at rest)'
+      : `${state.dropSpeed.toFixed(1)} m/s ${state.dropVelocityDir.label}`;
+    sliderDropSpeed.value = String(state.dropVelocityDir.id === 'REST' ? 0 : state.dropSpeed);
+
+    magnetEFieldPills.classList.toggle('hidden', !state.showElectricField);
+    magnetEFieldHint.classList.toggle('hidden', state.showElectricField);
+  }
+
+  const driftDir = state.currentAmps * state.chargePolarity.sign;
+  const driftArrow = isPointCharge
+    ? (state.chargeSpeed > 0.05 ? '↑ +Y' : state.chargeSpeed < -0.05 ? '↓ -Y' : 'at rest')
+    : state.wireShape === WireShape.STRAIGHT
+      ? (driftDir > 0.05 ? '↑ +Y' : driftDir < -0.05 ? '↓ -Y' : 'at rest')
+      : (driftDir > 0.05 ? 'CCW' : driftDir < -0.05 ? 'CW' : 'at rest');
+  carrierLabel.textContent = isPointCharge
+    ? `Single Charge (${driftArrow})`
+    : isHollowSphere
+      ? 'Shell Charge (Q)'
+      : `Flowing Charges (${driftArrow})`;
+
+  const speedDir = state.chargeSpeed > 0.05 ? '↑ +Y' : state.chargeSpeed < -0.05 ? '↓ -Y' : 'At Rest';
+  const speedPrefix = state.chargeSpeed >= 0 ? '+' : '';
+  speedReadout.textContent = `${speedPrefix}${state.chargeSpeed.toFixed(1)} m/s  ${speedDir}`;
+  sliderSpeed.value = String(state.chargeSpeed);
+
+  const currentDir = state.wireShape === WireShape.STRAIGHT
+    ? (state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : 'Off')
+    : (state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : 'Off');
+  const signPrefix = state.currentAmps >= 0 ? '+' : '';
+  currentReadout.textContent = `${signPrefix}${state.currentAmps.toFixed(1)} A  ${currentDir}`;
+  sliderCurrent.value = String(state.currentAmps);
+
+  const shellCount = Math.max(2, Math.min(7, Math.round(3 * state.vectorDensityScale)));
+  densityReadout.textContent = `${state.vectorDensityScale.toFixed(1)}× · ${shellCount} layers`;
+  sliderDensity.value = String(state.vectorDensityScale);
+
+  zoomReadout.textContent = `${state.zoomFactor.toFixed(1)}×`;
+  sliderZoom.value = String(state.zoomFactor);
+
+  pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
+
+  if (state.wireShape === WireShape.BAR_MAGNET) {
+    readoutB.textContent = state.showMagneticField
+      ? `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
+      : 'B = 0  (B-Field toggled off for test charge)';
+    readoutE.textContent = state.showElectricField
+      ? `E = Uniform field (${state.magnetEFieldDir.label}) → F_E = qE`
+      : 'E = 0  (toggle E-Field ON to add uniform electric force)';
+    const telem = renderer.getLatestParticleTelemetry();
+    if (telem) {
+      const qLabel = telem.sign > 0 ? '+q' : '−q';
+      readoutCarriers.textContent = `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`;
+    } else {
+      readoutCarriers.textContent = 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.';
+    }
+  } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
+    const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);
+    let qRunning = 0;
+    const encLabels = qSlice.map((q) => {
+      qRunning += q;
+      return qRunning > 0 ? `+${qRunning}` : String(qRunning);
+    });
+    const qSummary = qSlice.map((q, i) => `q${i + 1}=${q > 0 ? `+${q}` : q}`).join(', ');
+    readoutB.textContent = 'B = 0  (static concentric spheres, v = 0)';
+    readoutE.textContent = `E = k_e Q_enc(r)/r²  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`;
+    readoutCarriers.textContent = `${state.concentricSphereCount} shell${state.concentricSphereCount > 1 ? 's' : ''}: ${qSummary}. Zero E inside R₁ and wherever Q_enc = 0.`;
+  } else if (state.wireShape === WireShape.TWO_CHARGES) {
+    readoutB.textContent = 'B = 0  (two static charges, v = 0)';
+    readoutE.textContent = `E = Σ k_e q_i r̂_i / r_i²  (${state.twoChargePair.label})`;
+    readoutCarriers.textContent =
+      state.twoChargePair.id === 'DIPOLE'
+        ? 'Dipole: E-field flows from red (+) on left to blue (−) on right.'
+        : state.twoChargePair.id === 'BOTH_POSITIVE'
+          ? 'Two red (+) charges produce outward repelling electric field.'
+          : 'Two blue (−) charges produce inward converging electric field.';
+  } else if (state.wireShape === WireShape.POINT_CHARGE) {
+    const eAt5Cm = (8.98755e9 * 1e-9) / (0.05 * 0.05); // 1 nC at 5 cm
+    const eDir = state.chargePolarity.id === 'POSITIVE' ? 'radially outward' : 'radially inward';
+    const isMoving = Math.abs(state.chargeSpeed) > 0.05;
+    const qvSign = state.chargePolarity.sign * Math.sign(state.chargeSpeed);
+    const bLoopDir = qvSign >= 0 ? 'CCW around +Y' : 'CW around +Y';
+    readoutB.textContent = isMoving
+      ? `B = (μ₀/4π)|qv|sinθ / R²  (${bLoopDir})`
+      : 'B = 0  (v = 0, stationary charge)';
+    readoutE.textContent = `E = k_e|q| / r² = ${Math.round(eAt5Cm)} V/m  (${eDir})`;
+    readoutCarriers.textContent =
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Moving red (+) sphere produces circular B and radial E.'
+        : 'Moving blue (−) sphere produces reversed B and inward E.';
+  } else if (state.wireShape === WireShape.STRAIGHT) {
+    const bAt5Cm = magneticFieldMicroTesla(state.currentAmps, 0.05);
+    const eAt5Cm = electricFieldVoltsPerMeter(2.5, 0.05);
+    const eDir = state.chargePolarity.id === 'POSITIVE' ? 'outward' : 'inward';
+    readoutB.textContent = `B = μ₀|I| / (2πr) = ${bAt5Cm.toFixed(1)} μT  (Right-Hand Rule)`;
+    readoutE.textContent = `E_r = |λ| / (2πε₀r) = ${Math.round(eAt5Cm)} V/m  (${eDir})`;
+    readoutCarriers.textContent =
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Red (+) spheres flow with conventional current I.'
+        : 'Blue (−) spheres flow opposite conventional current I.';
+  } else if (state.wireShape === WireShape.LOOP) {
+    const bCenter = (4 * Math.PI * 1e-7 * Math.abs(state.currentAmps) / (2 * 0.1)) * 1e6;
+    const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
+    readoutB.textContent = `B_center = μ₀|I| / (2R) = ${bCenter.toFixed(1)} μT  (${bAxisDir})`;
+    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`;
+    readoutCarriers.textContent =
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Red (+) spheres flow with conventional current I.'
+        : 'Blue (−) spheres flow opposite conventional current I.';
+  } else if (state.wireShape === WireShape.TOROID) {
+    const bCore = (4 * Math.PI * 1e-7 * 32 * Math.abs(state.currentAmps) / (2 * Math.PI * 0.1)) * 1e6;
+    const bDir = state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : '0';
+    readoutB.textContent = `B_core = μ₀N|I| / (2πR) = ${bCore.toFixed(1)} μT  (${bDir})`;
+    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`;
+    readoutCarriers.textContent =
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Red (+) spheres flow with conventional current I.'
+        : 'Blue (−) spheres flow opposite conventional current I.';
+  } else {
+    const bCore = (4 * Math.PI * 1e-7 * (10 / 0.2) * Math.abs(state.currentAmps)) * 1e6;
+    const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
+    readoutB.textContent = `B_core ≈ μ₀n|I| = ${bCore.toFixed(1)} μT  (${bAxisDir})`;
+    readoutE.textContent = `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`;
+    readoutCarriers.textContent =
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Red (+) spheres flow with conventional current I.'
+        : 'Blue (−) spheres flow opposite conventional current I.';
+  }
+
+  readoutV.classList.toggle('hidden', !state.showEquipotentials);
+  if (state.showEquipotentials) {
+    if (state.wireShape === WireShape.BAR_MAGNET) {
+      readoutV.textContent = state.showElectricField
+        ? `V = −E·r  (equipotential planes ⊥ ${state.magnetEFieldDir.label})`
+        : 'V = 0  (turn E-Field ON for uniform electric potential)';
+    } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
+      readoutV.textContent = 'V(r) = Σ k_e q_i / max(r, R_i)  (constant inside R₁, continuous across shells)';
+    } else if (state.wireShape === WireShape.TWO_CHARGES) {
+      readoutV.textContent = state.twoChargePair.id === 'DIPOLE'
+        ? 'V = k_e(q₁/r₁ + q₂/r₂)  (+V red, V=0 neutral plane, −V blue)'
+        : 'V = k_e(q₁/r₁ + q₂/r₂)  (constant-potential surfaces)';
+    } else if (state.wireShape === WireShape.POINT_CHARGE) {
+      readoutV.textContent = 'V = k_e q / r  (concentric spherical equipotentials)';
+    } else if (state.wireShape === WireShape.STRAIGHT) {
+      readoutV.textContent = 'V(r) = (λ / 2πε₀) ln(r₀ / r)  (cylindrical equipotentials)';
+    } else {
+      readoutV.textContent = 'V = ∫ k_e dq / r  (equipotential shells perpendicular to E)';
+    }
+  }
+
+  renderer.updateState({
+    currentAmps: state.currentAmps,
+    chargeSpeed: state.chargeSpeed,
+    chargePolarity: state.chargePolarity,
+    testChargePolarity: state.testChargePolarity,
+    dropVelocityDir: state.dropVelocityDir,
+    dropSpeed: state.dropSpeed,
+    magnetEFieldDir: state.magnetEFieldDir,
+    twoChargePair: state.twoChargePair,
+    magnetOrientation: state.magnetOrientation,
+    concentricSphereCount: state.concentricSphereCount,
+    concentricCharges: state.concentricCharges,
+    concentricViewMode: state.concentricViewMode,
+    wireShape: state.wireShape,
+    visualizationMode: state.visualizationMode,
+    showElectricField: state.showElectricField,
+    showMagneticField: state.showMagneticField,
+    showEquipotentials: state.showEquipotentials,
+    isPaused: state.isPaused,
+    vectorDensityScale: state.vectorDensityScale,
+  });
+}
+
+// Event listeners
+toggleE.addEventListener('change', () => {
+  state.showElectricField = toggleE.checked;
+  syncUiFromState();
+});
+
+toggleB.addEventListener('change', () => {
+  state.showMagneticField = toggleB.checked;
+  syncUiFromState();
+});
+
+toggleV.addEventListener('change', () => {
+  state.showEquipotentials = toggleV.checked;
+  syncUiFromState();
+});
+
+function applyShapeSelection(nextShape) {
+  if (!optionMetaById.has(nextShape)) return;
+  state.wireShape = nextShape;
+  if (state.wireShape === WireShape.POINT_CHARGE) {
+    state.showElectricField = true;
+    state.showMagneticField = true;
+    state.showEquipotentials = true;
+    state.chargeSpeed = 0.0;
+  } else if (state.wireShape === WireShape.TWO_CHARGES) {
+    state.showElectricField = true;
+    state.showMagneticField = true;
+    state.showEquipotentials = true;
+  } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
+    state.showElectricField = true;
+    state.showMagneticField = false;
+    state.showEquipotentials = true;
+  } else {
+    state.showElectricField = false;
+    state.showMagneticField = true;
+    state.showEquipotentials = false;
+  }
+  syncUiFromState();
+}
+
+selectShape.addEventListener('change', () => applyShapeSelection(selectShape.value));
+
+shapeDropdownBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = !shapeDropdownMenu.classList.contains('hidden');
+  setShapeMenuOpen(!isOpen);
+});
+
+document.addEventListener('click', (e) => {
+  if (!shapeDropdown.contains(e.target)) {
+    setShapeMenuOpen(false);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    setShapeMenuOpen(false);
+    if (state.hollowGraphExpanded) {
+      state.hollowGraphExpanded = false;
+      syncUiFromState();
+    }
+  }
+});
+
+btnHollowExpand.addEventListener('click', () => {
+  state.hollowGraphExpanded = !state.hollowGraphExpanded;
+  syncUiFromState();
+});
+
+btnPause.addEventListener('click', () => {
+  state.isPaused = !state.isPaused;
+  syncUiFromState();
+});
+
+btnInfo.addEventListener('click', () => {
+  const isNowHidden = infoCard.classList.toggle('hidden');
+  btnInfo.classList.toggle('active', !isNowHidden);
+});
+
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = CameraPreset[btn.dataset.preset];
+    if (preset) {
+      state.zoomFactor = renderer.animateToPreset(preset);
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.polarity-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextPolarity = ChargePolarity[btn.dataset.polarity];
+    if (nextPolarity && nextPolarity !== state.chargePolarity) {
+      state.chargePolarity = nextPolarity;
+      if (
+        state.wireShape !== WireShape.POINT_CHARGE &&
+        state.wireShape !== WireShape.TWO_CHARGES &&
+        state.wireShape !== WireShape.HOLLOW_SPHERE
+      ) {
+        state.currentAmps = Math.abs(state.currentAmps) > 0.05 ? -state.currentAmps : 0;
+      }
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.pair-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextPair = TwoChargePair[btn.dataset.pair];
+    if (nextPair && nextPair !== state.twoChargePair) {
+      state.twoChargePair = nextPair;
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.magnet-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextOri = MagnetOrientation[btn.dataset.magnet];
+    if (nextOri && nextOri !== state.magnetOrientation) {
+      state.magnetOrientation = nextOri;
+      syncUiFromState();
+    }
+  });
+});
+
+btnDropMode.addEventListener('click', () => {
+  state.dropModeActive = !state.dropModeActive;
+  if (!state.dropModeActive) {
+    renderer.clearHoverDrop();
+  }
+  syncUiFromState();
+});
+
+btnDropDemo.addEventListener('click', () => {
+  renderer.dropPresetParticle();
+  syncUiFromState();
+});
+
+btnClearParticles.addEventListener('click', () => {
+  renderer.clearDroppedParticles();
+  syncUiFromState();
+});
+
+document.querySelectorAll('.concentric-view-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextView = btn.dataset.concentricView;
+    if ((nextView === '2D' || nextView === '3D') && nextView !== state.concentricViewMode) {
+      state.concentricViewMode = nextView;
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const count = parseInt(btn.dataset.spheres, 10);
+    if (count >= 1 && count <= 3 && count !== state.concentricSphereCount) {
+      state.concentricSphereCount = count;
+      syncUiFromState();
+    }
+  });
+});
+
+sphereQSliders.forEach((slider, idx) => {
+  slider.addEventListener('input', () => {
+    state.concentricCharges[idx] = parseInt(slider.value, 10);
+    syncUiFromState();
+  });
+});
+
+document.querySelectorAll('.test-polarity-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextPol = ChargePolarity[btn.dataset.testPolarity];
+    if (nextPol && nextPol !== state.testChargePolarity) {
+      state.testChargePolarity = nextPol;
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.drop-vel-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextDir = DropVelocityDir[btn.dataset.velDir];
+    if (nextDir) {
+      state.dropVelocityDir = nextDir;
+      if (nextDir.id !== 'REST' && state.dropSpeed <= 0.05) {
+        state.dropSpeed = 3.0;
+      }
+      syncUiFromState();
+    }
+  });
+});
+
+sliderDropSpeed.addEventListener('input', () => {
+  const val = Math.round(parseFloat(sliderDropSpeed.value) * 10) / 10;
+  state.dropSpeed = val;
+  if (val <= 0.05) {
+    state.dropVelocityDir = DropVelocityDir.REST;
+  } else if (state.dropVelocityDir.id === 'REST') {
+    state.dropVelocityDir = DropVelocityDir.PLUS_X;
+  }
+  syncUiFromState();
+});
+
+document.querySelectorAll('.efield-dir-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextDir = MagnetEFieldDir[btn.dataset.efieldDir];
+    if (nextDir && nextDir !== state.magnetEFieldDir) {
+      state.magnetEFieldDir = nextDir;
+      syncUiFromState();
+    }
+  });
+});
+
+sliderCurrent.addEventListener('input', () => {
+  state.currentAmps = Math.round(parseFloat(sliderCurrent.value) * 10) / 10;
+  syncUiFromState();
+});
+
+document.getElementById('btn-flip').addEventListener('click', () => {
+  state.currentAmps = Math.abs(state.currentAmps) > 0.05 ? -state.currentAmps : 0;
+  syncUiFromState();
+});
+
+document.getElementById('btn-zero').addEventListener('click', () => {
+  state.currentAmps = 0;
+  syncUiFromState();
+});
+
+sliderSpeed.addEventListener('input', () => {
+  state.chargeSpeed = Math.round(parseFloat(sliderSpeed.value) * 10) / 10;
+  syncUiFromState();
+});
+
+document.getElementById('btn-speed-flip').addEventListener('click', () => {
+  state.chargeSpeed = Math.abs(state.chargeSpeed) > 0.05 ? -state.chargeSpeed : 0;
+  syncUiFromState();
+});
+
+document.getElementById('btn-speed-zero').addEventListener('click', () => {
+  state.chargeSpeed = 0;
+  syncUiFromState();
+});
+
+sliderDensity.addEventListener('input', () => {
+  state.vectorDensityScale = Math.round(parseFloat(sliderDensity.value) * 10) / 10;
+  syncUiFromState();
+});
+
+function applyZoom(newZoom) {
+  const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(newZoom * 20) / 20));
+  state.zoomFactor = clamped;
+  renderer.setZoomFactor(clamped);
+  syncUiFromState();
+}
+
+sliderZoom.addEventListener('input', () => applyZoom(parseFloat(sliderZoom.value)));
+document.getElementById('btn-zoom-out').addEventListener('click', () => applyZoom(state.zoomFactor - 0.2));
+document.getElementById('btn-zoom-in').addEventListener('click', () => applyZoom(state.zoomFactor + 0.2));
+
+// Mouse & Touch 3D Orbit / Pinch Zoom
+const pointers = new Map();
+let lastPinchDist = null;
+
+function pointerDistance() {
+  const vals = Array.from(pointers.values());
+  if (vals.length < 2) return null;
+  return Math.hypot(vals[0].x - vals[1].x, vals[0].y - vals[1].y);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY,
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false,
+    button: e.button,
+  });
+  if (pointers.size === 2) {
+    lastPinchDist = pointerDistance();
+    renderer.clearHoverDrop();
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) {
+    if (pointers.size === 0 && state.wireShape === WireShape.BAR_MAGNET && state.dropModeActive) {
+      renderer.setHoverDropScreenPos(e.clientX, e.clientY);
+    }
+    return;
+  }
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  const totalMove = Math.hypot(e.clientX - prev.startX, e.clientY - prev.startY);
+  if (totalMove >= 5) {
+    prev.moved = true;
+    renderer.clearHoverDrop();
+  }
+  prev.x = e.clientX;
+  prev.y = e.clientY;
+
+  if (pointers.size === 1) {
+    if (prev.moved || !state.dropModeActive || state.wireShape !== WireShape.BAR_MAGNET) {
+      renderer.orbitBy(-dx * 0.35, dy * 0.3);
+    }
+  } else if (pointers.size === 2) {
+    const dist = pointerDistance();
+    if (dist && lastPinchDist && lastPinchDist > 0) {
+      state.zoomFactor = renderer.zoomBy(dist / lastPinchDist);
+      syncUiFromState();
+    }
+    lastPinchDist = dist;
+  }
+});
+
+function handlePointerEnd(e, isCancel) {
+  const prev = pointers.get(e.pointerId);
+  const wasSingleTap =
+    !isCancel &&
+    prev &&
+    !prev.moved &&
+    pointers.size === 1 &&
+    (prev.button === 0 || prev.button === undefined) &&
+    state.wireShape === WireShape.BAR_MAGNET &&
+    state.dropModeActive;
+
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinchDist = null;
+
+  if (wasSingleTap) {
+    const pt = renderer.screenToWorldDropPoint(e.clientX, e.clientY);
+    if (pt) {
+      renderer.dropTestParticleAt(pt.x, pt.y, pt.z);
+      syncUiFromState();
+    }
+  }
+}
+
+canvas.addEventListener('pointerup', (e) => handlePointerEnd(e, false));
+canvas.addEventListener('pointercancel', (e) => handlePointerEnd(e, true));
+canvas.addEventListener('pointerleave', () => renderer.clearHoverDrop());
+
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    const scale = e.deltaY < 0 ? 1.08 : 0.92;
+    state.zoomFactor = renderer.zoomBy(scale);
+    syncUiFromState();
+  },
+  { passive: false }
+);
+
+// Initial sync & animation loop
+syncUiFromState();
+
+function loop(nowMs) {
+  renderer.render(nowMs);
+  if (state.wireShape === WireShape.POINT_CHARGE) {
+    rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
+  } else if (state.wireShape === WireShape.BAR_MAGNET && !infoCard.classList.contains('hidden')) {
+    const telem = renderer.getLatestParticleTelemetry();
+    if (telem) {
+      const qLabel = telem.sign > 0 ? '+q' : '−q';
+      readoutCarriers.textContent = `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

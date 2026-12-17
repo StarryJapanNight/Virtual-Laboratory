@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
+  <link rel="stylesheet" href="styles.css?v=3" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl-canvas" aria-label="Virtual Laboratory 3D Electric and Magnetic Field Simulation"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="glass-card top-card">
+        <div class="top-row">
+          <div>
+            <h1>Virtual Laboratory</h1>
+            <p class="subtitle">Drag to rotate · Scroll / Pinch to zoom</p>
+          </div>
+          <div class="icon-actions">
+            <button id="btn-pause" class="icon-btn" type="button" title="Pause / Resume flow" aria-label="Pause flow">
+              <span id="pause-icon">❚❚</span>
+            </button>
+            <button id="btn-info" class="icon-btn" type="button" title="Physics readout" aria-label="Physics readout">
+              i
+            </button>
+          </div>
+        </div>
+        <div class="preset-row">
+          <span class="muted-label">View:</span>
+          <button class="preset-btn" data-preset="ISOMETRIC" type="button">3D</button>
+          <button class="preset-btn" data-preset="END_ON" type="button">End-On</button>
+          <button class="preset-btn" data-preset="SIDE" type="button">Side</button>
+          <div class="color-legends" title="Field magnitude scales (Low → High)">
+            <span class="legend-item"><span class="legend-b">B</span><span class="legend-bar-b"></span></span>
+            <span class="legend-item"><span class="legend-e">E</span><span class="legend-bar-e"></span></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="physics-info-card" class="glass-card info-card hidden">
+        <div class="info-title">Field Readout at r = 5.0 cm</div>
+        <div id="readout-b" class="mono cyan">B = μ₀|I| / (2πr) = 20.0 μT  (Right-Hand Rule)</div>
+        <div id="readout-e" class="mono green">E_r = |λ| / (2πε₀r) = 899 V/m  (outward)</div>
+        <div id="readout-v" class="mono amber hidden">V = k_e q / r  (Equipotential surfaces)</div>
+        <div id="readout-carriers" class="info-note">Red (+) spheres flow with conventional current I.</div>
+      </div>
+    </header>
+
+    <!-- 3D Right-Hand Rule Axes (shown only in Single Charge mode) -->
+    <section id="rhr-card" class="glass-card rhr-card hidden" aria-label="Right-Hand Rule 3D F, V, B Axes">
+      <div class="rhr-header">
+        <span class="rhr-title">Right-Hand Rule</span>
+        <span id="rhr-eq" class="mono rhr-eq">F = (+q) v × B</span>
+      </div>
+      <svg id="rhr-svg" viewBox="0 0 184 148" role="img" aria-label="3D F, V, B orthogonal axes"></svg>
+      <div class="rhr-legend">
+        <span class="rhr-tag rhr-f"><b>F</b> Force</span>
+        <span class="rhr-tag rhr-v"><b>V</b> Vel</span>
+        <span class="rhr-tag rhr-b"><b>B</b> Field</span>
+      </div>
+    </section>
+
+    <!-- Concentric Spheres E(r) & V(r) Inside/Outside Profile (shown only in Concentric Spheres mode) -->
+    <section id="hollow-profile-card" class="glass-card rhr-card hollow-profile-card hidden" aria-label="Concentric Spheres Electric Field and Potential Profile">
+      <div class="rhr-header">
+        <span class="rhr-title">Concentric Spheres</span>
+        <div class="hollow-header-right">
+          <span id="hollow-profile-sub" class="mono rhr-eq">3 Shells · Q_tot = 0</span>
+          <button
+            id="btn-hollow-expand"
+            class="graph-expand-btn"
+            type="button"
+            title="Expand E &amp; V graph"
+            aria-label="Expand E and V graph"
+            aria-expanded="false"
+          >⤢</button>
+        </div>
+      </div>
+      <svg id="hollow-profile-svg" viewBox="0 0 196 150" role="img" aria-label="Radial profiles of E and V inside and outside concentric spheres"></svg>
+      <div class="rhr-legend">
+        <span class="rhr-tag hollow-e"><b>E</b> Q_enc / r²</span>
+        <span class="rhr-tag hollow-v"><b>V</b> Σ q_i / max(r,R_i)</span>
+      </div>
+    </section>
+
+    <!-- Bottom / Side Control Panel -->
+    <aside class="hud-controls glass-card">
+      <!-- Wire / Source Shape Custom Dropdown (top of panel, with preview thumbnails) -->
+      <div class="shape-dropdown-row">
+        <span class="control-label">Source Shape</span>
+        <div id="shape-dropdown" class="shape-dropdown">
+          <button
+            id="shape-dropdown-btn"
+            class="shape-trigger"
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-labelledby="shape-trigger-label"
+          >
+            <span id="shape-trigger-preview" class="shape-preview-thumb"></span>
+            <span id="shape-trigger-label" class="shape-trigger-label">Straight Wire</span>
+            <span class="shape-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="shape-dropdown-menu" class="shape-dropdown-menu hidden" role="listbox" aria-label="Source Shape"></div>
+        </div>
+        <select id="select-shape" class="sr-only" aria-hidden="true" tabindex="-1">
+          <option value="STRAIGHT">Straight Wire</option>
+          <option value="LOOP">Loop</option>
+          <option value="COIL">Solenoid</option>
+          <option value="TOROID">Toroid</option>
+          <option value="BAR_MAGNET">Bar Magnet</option>
+          <option value="HOLLOW_SPHERE">Concentric Spheres</option>
+          <option value="POINT_CHARGE">Single Charge</option>
+          <option value="TWO_CHARGES">Two Static Charges</option>
+        </select>
+      </div>
+
+      <!-- Field Visibility Toggles -->
+      <div class="toggle-row">
+        <label class="field-toggle green-toggle">
+          <span class="toggle-label">
+            <span class="dot green-dot"></span>
+            E-Field
+          </span>
+          <input id="toggle-e" type="checkbox" />
+          <span class="switch-track"></span>
+        </label>
+
+        <label class="field-toggle cyan-toggle active">
+          <span class="toggle-label">
+            <span class="dot cyan-dot"></span>
+            B-Field
+          </span>
+          <input id="toggle-b" type="checkbox" checked />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <!-- Equipotential Surfaces Toggle -->
+      <div class="toggle-row">
+        <label class="field-toggle equipotential-toggle">
+          <span class="toggle-label">
+            <span class="dot amber-dot"></span>
+            Equipotential Surfaces (V)
+          </span>
+          <span class="v-scale-hint">
+            <span class="v-neg">−V</span>
+            <span class="v-bar"></span>
+            <span class="v-pos">+V</span>
+          </span>
+          <input id="toggle-v" type="checkbox" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <!-- Flowing Charges Polarity -->
+      <div id="single-polarity-row" class="inline-row">
+        <span id="carrier-label" class="control-label">Flowing Charges (↑ +Y)</span>
+        <div class="pill-group" role="group" aria-label="Charge Polarity">
+          <button class="polarity-btn active positive" data-polarity="POSITIVE" type="button">
+            <span class="dot red-dot"></span> Positive (+)
+          </button>
+          <button class="polarity-btn negative" data-polarity="NEGATIVE" type="button">
+            <span class="dot blue-dot"></span> Negative (−)
+          </button>
+        </div>
+      </div>
+
+      <!-- Two Static Charges Pair Polarity (shown only in Two Static Charges mode) -->
+      <div id="pair-polarity-row" class="inline-row hidden">
+        <span class="control-label">Static Pair</span>
+        <div class="pill-group" role="group" aria-label="Two Charge Polarity">
+          <button class="pair-btn dipole active" data-pair="DIPOLE" type="button">+ / −</button>
+          <button class="pair-btn positive" data-pair="BOTH_POSITIVE" type="button">+ / +</button>
+          <button class="pair-btn negative" data-pair="BOTH_NEGATIVE" type="button">− / −</button>
+        </div>
+      </div>
+
+      <!-- Bar Magnet Pole Orientation (shown only in Bar Magnet mode) -->
+      <div id="magnet-polarity-row" class="inline-row hidden">
+        <span class="control-label">Magnet Poles</span>
+        <div class="pill-group" role="group" aria-label="Bar Magnet Orientation">
+          <button class="magnet-btn north-up active" data-magnet="NORTH_UP" type="button">
+            <span class="dot red-dot"></span> N ↑ / S ↓
+          </button>
+          <button class="magnet-btn south-up" data-magnet="SOUTH_UP" type="button">
+            <span class="dot blue-dot"></span> S ↑ / N ↓
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Magnet Drop Test Particle Panel (shown only in Bar Magnet mode) -->
+      <div id="bar-magnet-particle-panel" class="particle-panel hidden">
+        <div class="particle-panel-header">
+          <span class="control-label">Drop Charged Particle (q)</span>
+          <div class="pill-group">
+            <button id="btn-drop-mode" class="mini-btn drop-mode-btn active" type="button" title="Click anywhere in 3D view to drop a charge">Click 3D: ON</button>
+            <button id="btn-drop-demo" class="mini-btn" type="button" title="Drop a particle near the magnet">+ Drop</button>
+            <button id="btn-clear-particles" class="mini-btn" type="button">Clear (0)</button>
+          </div>
+        </div>
+
+        <div class="inline-row">
+          <span class="control-label">Particle Charge</span>
+          <div class="pill-group" role="group" aria-label="Dropped Charge Polarity">
+            <button class="test-polarity-btn positive active" data-test-polarity="POSITIVE" type="button">
+              <span class="dot red-dot"></span> +q (+)
+            </button>
+            <button class="test-polarity-btn negative" data-test-polarity="NEGATIVE" type="button">
+              <span class="dot blue-dot"></span> −q (−)
+            </button>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-header">
+            <span class="control-label">Launch Velocity (v₀)</span>
+            <span id="drop-speed-readout" class="mono gold">3.0 m/s → +X</span>
+          </div>
+          <div class="pill-group wrap-pills" role="group" aria-label="Launch Velocity Direction">
+            <button class="drop-vel-btn" data-vel-dir="REST" type="button">Rest (0)</button>
+            <button class="drop-vel-btn active" data-vel-dir="PLUS_X" type="button">→ +X</button>
+            <button class="drop-vel-btn" data-vel-dir="MINUS_Y" type="button">↓ −Y</button>
+            <button class="drop-vel-btn" data-vel-dir="PLUS_Z" type="button">⊙ +Z</button>
+          </div>
+          <input id="slider-drop-speed" type="range" min="0" max="6" step="0.2" value="3" />
+        </div>
+
+        <div id="magnet-efield-row" class="inline-row">
+          <span class="control-label">Uniform E-Field</span>
+          <div id="magnet-efield-pills" class="pill-group" role="group" aria-label="Uniform Electric Field Direction">
+            <button class="efield-dir-btn active" data-efield-dir="DOWN_Y" type="button">↓ −Y</button>
+            <button class="efield-dir-btn" data-efield-dir="RIGHT_X" type="button">→ +X</button>
+            <button class="efield-dir-btn" data-efield-dir="OUT_Z" type="button">⊙ +Z</button>
+          </div>
+          <span id="magnet-efield-hint" class="info-note hidden">Toggle E-Field above ON to add qE</span>
+        </div>
+
+        <div class="particle-vector-legend">
+          <span class="pv-item"><span class="pv-dot pv-v"></span> <b>v</b> Velocity</span>
+          <span class="pv-item"><span class="pv-dot pv-f"></span> <b>F</b> = q(E + v × B)</span>
+        </div>
+      </div>
+
+      <!-- Concentric Spheres Controls (shown only in Concentric Spheres mode) -->
+      <div id="concentric-spheres-panel" class="particle-panel hidden">
+        <div class="inline-row">
+          <span class="control-label">View</span>
+          <div class="pill-group" role="group" aria-label="Concentric Spheres View Mode">
+            <button class="concentric-view-btn active" data-concentric-view="3D" type="button">3D Shells</button>
+            <button class="concentric-view-btn" data-concentric-view="2D" type="button">2D Cross-Section</button>
+          </div>
+        </div>
+
+        <div class="inline-row">
+          <span class="control-label">Concentric Shells</span>
+          <div class="pill-group" role="group" aria-label="Number of Concentric Spheres">
+            <button class="sphere-count-btn" data-spheres="1" type="button">1</button>
+            <button class="sphere-count-btn" data-spheres="2" type="button">2</button>
+            <button class="sphere-count-btn active" data-spheres="3" type="button">3</button>
+          </div>
+        </div>
+
+        <div id="sphere-q-row-0" class="slider-block">
+          <div class="slider-header">
+            <span class="control-label">Inner Shell (q₁)</span>
+            <span id="sphere-q-readout-0" class="mono shell-q-pos">+2 q · in:0 / out:+2</span>
+          </div>
+          <input id="slider-sphere-q-0" type="range" min="-5" max="5" step="1" value="2" />
+        </div>
+
+        <div id="sphere-q-row-1" class="slider-block">
+          <div class="slider-header">
+            <span class="control-label">Middle Shell (q₂)</span>
+            <span id="sphere-q-readout-1" class="mono shell-q-neg">−3 q · in:−2 / out:−1</span>
+          </div>
+          <input id="slider-sphere-q-1" type="range" min="-5" max="5" step="1" value="-3" />
+        </div>
+
+        <div id="sphere-q-row-2" class="slider-block">
+          <div class="slider-header">
+            <span class="control-label">Outer Shell (q₃)</span>
+            <span id="sphere-q-readout-2" class="mono shell-q-pos">+1 q · in:+1 / out:0</span>
+          </div>
+          <input id="slider-sphere-q-2" type="range" min="-5" max="5" step="1" value="1" />
+        </div>
+      </div>
+
+      <!-- Wire Current Slider -->
+      <div id="current-slider-block" class="slider-block">
+        <div class="slider-header">
+          <span class="control-label">⚡ Wire Current (I)</span>
+          <div class="slider-actions">
+            <span id="current-readout" class="mono gold">+5.0 A  ↑ +Y</span>
+            <button id="btn-flip" class="mini-btn" type="button">⇅ Flip</button>
+            <button id="btn-zero" class="mini-btn" type="button">↺ 0</button>
+          </div>
+        </div>
+        <div class="current-slider-wrap">
+          <input id="slider-current" type="range" min="-10" max="10" step="0.1" value="5" list="current-ticks" />
+          <datalist id="current-ticks"></datalist>
+          <div id="current-notches" class="slider-notches" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Single Charge Speed Slider (shown only in Single Charge mode) -->
+      <div id="speed-slider-block" class="slider-block hidden">
+        <div class="slider-header">
+          <span class="control-label">💨 Charge Speed (v)</span>
+          <div class="slider-actions">
+            <span id="speed-readout" class="mono cyan">+0.0 m/s  At Rest</span>
+            <button id="btn-speed-flip" class="mini-btn" type="button">⇅ Flip</button>
+            <button id="btn-speed-zero" class="mini-btn" type="button">↺ 0</button>
+          </div>
+        </div>
+        <div class="current-slider-wrap">
+          <input id="slider-speed" type="range" min="-10" max="10" step="0.1" value="0" list="current-ticks" />
+          <div id="speed-notches" class="slider-notches" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <!-- Vector Density Slider -->
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="control-label">Vector Density</span>
+          <span id="density-readout" class="mono cyan">1.0× · 3 shells</span>
+        </div>
+        <input id="slider-density" type="range" min="0.5" max="2.5" step="0.1" value="1" />
+      </div>
+
+      <!-- Camera Zoom Slider -->
+      <div class="zoom-row">
+        <span class="control-label">Zoom</span>
+        <button id="btn-zoom-out" class="mini-icon-btn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+        <input id="slider-zoom" type="range" min="0.55" max="2.4" step="0.05" value="1" />
+        <button id="btn-zoom-in" class="mini-icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+        <span id="zoom-readout" class="mono">1.0×</span>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="js/app.js?v=3"></script>
+</body>
+</html>
