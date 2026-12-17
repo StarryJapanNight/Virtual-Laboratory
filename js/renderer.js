@@ -423,7 +423,6 @@ export class WireEmWebRenderer {
         if (showArrowGrid) this.drawRadialElectricFieldArrows(true);
       }
     } else if (s.wireShape === WireShape.POINT_CHARGE) {
-      this.drawPointChargeVelocityArrow();
       if (s.showMagneticField && Math.abs(s.chargeSpeed) > 0.05) {
         if (showStreamtubes) this.drawPointChargeMagneticStreamtubes(!showArrowGrid);
         if (showArrowGrid) this.drawPointChargeMagneticArrows(true);
@@ -899,21 +898,6 @@ export class WireEmWebRenderer {
     }
     gl.cullFace(gl.BACK);
     gl.disable(gl.CULL_FACE);
-  }
-
-  drawPointChargeVelocityArrow() {
-    const speed = this.state.chargeSpeed;
-    if (Math.abs(speed) <= 0.05) return;
-    const vy = Math.sign(speed);
-    const vMag = Math.min(1, Math.abs(speed) / 10);
-    const startY = this.pointChargeY + vy * 0.24;
-    const arrowLen = 0.38 + 0.46 * vMag;
-    const thickness = 0.36 + 0.16 * vMag;
-
-    this.bindLitMesh(this.arrowMesh);
-    this.setOrientedTransform(0, startY, 0, 0, vy, 0, arrowLen, thickness);
-    // Gold (#fde047) matching the V vector in the 3D Right-Hand Rule axes
-    this.drawLitMesh(this.arrowMesh, 0.99, 0.88, 0.28, 1.0, 0.46);
   }
 
   effectiveMagneticDensity(magValue = Math.abs(this.state.currentAmps)) {

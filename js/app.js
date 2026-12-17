@@ -11,7 +11,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=15';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=16';
 import { HollowSphereProfile } from './hollowProfile.js?v=4';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';

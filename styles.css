@@ -203,7 +203,8 @@ h1 {
 
 @media (max-width: 819px) {
   #physics-info-card,
-  #btn-info {
+  #btn-info,
+  #rhr-card {
     display: none !important;
   }
 }
@@ -403,6 +404,15 @@ h1 {
 }
 
 @media (min-width: 820px) {
+  #rhr-card {
+    top: auto;
+    left: auto;
+    bottom: 12px;
+    right: 12px;
+    width: 212px;
+    z-index: 20;
+  }
+
   .hud-bottom-left .rhr-card {
     position: static;
     width: 212px;

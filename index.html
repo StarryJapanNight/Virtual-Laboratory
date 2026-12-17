@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -65,20 +65,6 @@
         </div>
       </div>
 
-      <!-- 3D Right-Hand Rule Axes (shown only in Single Charge mode) -->
-      <section id="rhr-card" class="glass-card rhr-card hidden" aria-label="Right-Hand Rule 3D F, V, B Axes">
-        <div class="rhr-header">
-          <span class="rhr-title">Right-Hand Rule</span>
-          <span id="rhr-eq" class="mono rhr-eq">F = (+q) v × B</span>
-        </div>
-        <svg id="rhr-svg" viewBox="0 0 184 148" role="img" aria-label="3D F, V, B orthogonal axes"></svg>
-        <div class="rhr-legend">
-          <span class="rhr-tag rhr-f"><b>F</b> Force</span>
-          <span class="rhr-tag rhr-v"><b>V</b> Vel</span>
-          <span class="rhr-tag rhr-b"><b>B</b> Field</span>
-        </div>
-      </section>
-
       <!-- Concentric Spheres E(r) & V(r) Inside/Outside Profile (shown only in Concentric Spheres mode) -->
       <section id="hollow-profile-card" class="glass-card rhr-card hollow-profile-card hidden" aria-label="Concentric Spheres Electric Field and Potential Profile">
         <div class="rhr-header">
@@ -102,6 +88,20 @@
         </div>
       </section>
     </div>
+
+    <!-- 3D Right-Hand Rule Axes (shown only in Single Charge mode, bottom-right on desktop, hidden on mobile) -->
+    <section id="rhr-card" class="glass-card rhr-card hidden" aria-label="Right-Hand Rule 3D F, V, B Axes">
+      <div class="rhr-header">
+        <span class="rhr-title">Right-Hand Rule</span>
+        <span id="rhr-eq" class="mono rhr-eq">F = (+q) v × B</span>
+      </div>
+      <svg id="rhr-svg" viewBox="0 0 184 148" role="img" aria-label="3D F, V, B orthogonal axes"></svg>
+      <div class="rhr-legend">
+        <span class="rhr-tag rhr-f"><b>F</b> Force</span>
+        <span class="rhr-tag rhr-v"><b>V</b> Vel</span>
+        <span class="rhr-tag rhr-b"><b>B</b> Field</span>
+      </div>
+    </section>
 
     <!-- Bottom / Side Control Panel -->
     <aside id="hud-controls" class="hud-controls glass-card">
@@ -374,6 +374,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=17"></script>
+  <script type="module" src="js/app.js?v=18"></script>
 </body>
 </html>
