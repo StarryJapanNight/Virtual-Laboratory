@@ -106,7 +106,7 @@ export class WireEmWebRenderer {
       magnetOrientation: MagnetOrientation.NORTH_UP,
       concentricSphereCount: 3,
       concentricCharges: [2, -3, 1],
-      concentricViewMode: '3D',
+      concentricViewMode: '2D',
       wireShape: WireShape.STRAIGHT,
       visualizationMode: VisualizationMode.COMBINED,
       showElectricField: false,
@@ -259,24 +259,31 @@ export class WireEmWebRenderer {
   }
 
   updateState(partial) {
-    if (partial.wireShape === WireShape.POINT_CHARGE && this.state.wireShape !== WireShape.POINT_CHARGE) {
+    const prevShape = this.state.wireShape;
+    const prevMode = this.state.concentricViewMode;
+    const nextShape = partial.wireShape || prevShape;
+    const nextMode = partial.concentricViewMode || prevMode;
+
+    if (partial.wireShape === WireShape.POINT_CHARGE && prevShape !== WireShape.POINT_CHARGE) {
       this.pointChargeY = 0;
     }
     if (partial.wireShape && partial.wireShape !== WireShape.BAR_MAGNET) {
       this.droppedParticles.length = 0;
       this.hoverDropPoint = null;
     }
-    if (
-      partial.concentricViewMode &&
-      partial.concentricViewMode !== this.state.concentricViewMode
-    ) {
-      if (partial.concentricViewMode === '2D') {
-        this.targetYawDeg = 0;
-        this.targetPitchDeg = 0;
-      } else {
-        this.targetYawDeg = CameraPreset.ISOMETRIC.yawDeg;
-        this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
+    if (nextShape === WireShape.HOLLOW_SPHERE) {
+      if (prevShape !== WireShape.HOLLOW_SPHERE || nextMode !== prevMode) {
+        if (nextMode === '2D') {
+          this.targetYawDeg = 0;
+          this.targetPitchDeg = 0;
+        } else {
+          this.targetYawDeg = CameraPreset.ISOMETRIC.yawDeg;
+          this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
+        }
       }
+    } else if (prevShape === WireShape.HOLLOW_SPHERE && Math.abs(this.yawDeg) < 2 && Math.abs(this.pitchDeg) < 2) {
+      this.targetYawDeg = CameraPreset.ISOMETRIC.yawDeg;
+      this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
     }
     Object.assign(this.state, partial);
   }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div id="app">
@@ -86,8 +86,22 @@
     </section>
 
     <!-- Bottom / Side Control Panel -->
-    <aside class="hud-controls glass-card">
-      <!-- Wire / Source Shape Custom Dropdown (top of panel, with preview thumbnails) -->
+    <aside id="hud-controls" class="hud-controls glass-card">
+      <div class="hud-controls-bar">
+        <span id="controls-bar-title" class="controls-bar-title">Options</span>
+        <button
+          id="btn-toggle-controls"
+          class="mini-btn collapse-panel-btn"
+          type="button"
+          aria-expanded="true"
+          aria-controls="hud-controls-body"
+        >
+          ▾ Minimize
+        </button>
+      </div>
+
+      <div id="hud-controls-body" class="hud-controls-body">
+        <!-- Wire / Source Shape Custom Dropdown (top of panel, with preview thumbnails) -->
       <div class="shape-dropdown-row">
         <span class="control-label">Source Shape</span>
         <div id="shape-dropdown" class="shape-dropdown">
@@ -249,8 +263,8 @@
         <div class="inline-row">
           <span class="control-label">View</span>
           <div class="pill-group" role="group" aria-label="Concentric Spheres View Mode">
-            <button class="concentric-view-btn active" data-concentric-view="3D" type="button">3D Shells</button>
-            <button class="concentric-view-btn" data-concentric-view="2D" type="button">2D Cross-Section</button>
+            <button class="concentric-view-btn" data-concentric-view="3D" type="button">3D Shells</button>
+            <button class="concentric-view-btn active" data-concentric-view="2D" type="button">2D Cross-Section</button>
           </div>
         </div>
 
@@ -338,9 +352,10 @@
         <button id="btn-zoom-in" class="mini-icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
         <span id="zoom-readout" class="mono">1.0×</span>
       </div>
+      </div>
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=5';
 import { HollowSphereProfile } from './hollowProfile.js?v=3';
 import { RightHandRuleAxes } from './rhrAxes.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
@@ -32,8 +32,9 @@ const state = {
   magnetOrientation: MagnetOrientation.NORTH_UP,
   concentricSphereCount: 3,
   concentricCharges: [2, -3, 1],
-  concentricViewMode: '3D',
+  concentricViewMode: '2D',
   hollowGraphExpanded: false,
+  controlsMinimized: false,
   wireShape: WireShape.STRAIGHT,
   visualizationMode: VisualizationMode.COMBINED,
   showElectricField: false,
@@ -48,6 +49,9 @@ const state = {
 const toggleE = document.getElementById('toggle-e');
 const toggleB = document.getElementById('toggle-b');
 const toggleV = document.getElementById('toggle-v');
+const hudControls = document.getElementById('hud-controls');
+const controlsBarTitle = document.getElementById('controls-bar-title');
+const btnToggleControls = document.getElementById('btn-toggle-controls');
 const selectShape = document.getElementById('select-shape');
 const shapeDropdown = document.getElementById('shape-dropdown');
 const shapeDropdownBtn = document.getElementById('shape-dropdown-btn');
@@ -195,6 +199,20 @@ function syncUiFromState() {
   if (activeMeta) {
     shapeTriggerPreview.innerHTML = activeMeta.svg;
     shapeTriggerLabel.textContent = activeMeta.label;
+  }
+  hudControls.classList.toggle('minimized', state.controlsMinimized);
+  btnToggleControls.textContent = state.controlsMinimized ? '▴ Options' : '▾ Minimize';
+  btnToggleControls.setAttribute('aria-expanded', state.controlsMinimized ? 'false' : 'true');
+  if (state.controlsMinimized && activeMeta) {
+    const activeFields = [];
+    if (state.showElectricField) activeFields.push('E');
+    if (state.showMagneticField) activeFields.push('B');
+    if (state.showEquipotentials) activeFields.push('V');
+    controlsBarTitle.textContent = activeFields.length > 0
+      ? `${activeMeta.label} · ${activeFields.join('+')}`
+      : activeMeta.label;
+  } else {
+    controlsBarTitle.textContent = 'Options';
   }
   shapeDropdownMenu.querySelectorAll('.shape-option').forEach((item) => {
     const isSel = item.dataset.shape === state.wireShape;
@@ -485,6 +503,7 @@ function applyShapeSelection(nextShape) {
     state.showElectricField = true;
     state.showMagneticField = false;
     state.showEquipotentials = true;
+    state.concentricViewMode = '2D';
   } else {
     state.showElectricField = false;
     state.showMagneticField = true;
@@ -519,6 +538,14 @@ document.addEventListener('keydown', (e) => {
 
 btnHollowExpand.addEventListener('click', () => {
   state.hollowGraphExpanded = !state.hollowGraphExpanded;
+  syncUiFromState();
+});
+
+btnToggleControls.addEventListener('click', () => {
+  state.controlsMinimized = !state.controlsMinimized;
+  if (state.controlsMinimized) {
+    setShapeMenuOpen(false);
+  }
   syncUiFromState();
 });
 
