@@ -36,6 +36,7 @@ const state = {
   concentricViewMode: '2D',
   hollowGraphExpanded: false,
   controlsMinimized: false,
+  infoMinimized: false,
   wireShape: WireShape.STRAIGHT,
   visualizationMode: VisualizationMode.COMBINED,
   showElectricField: false,
@@ -94,6 +95,7 @@ const btnPause = document.getElementById('btn-pause');
 const pauseIcon = document.getElementById('pause-icon');
 const btnInfo = document.getElementById('btn-info');
 const infoCard = document.getElementById('physics-info-card');
+const btnToggleInfo = document.getElementById('btn-toggle-info');
 const carrierLabel = document.getElementById('carrier-label');
 const currentReadout = document.getElementById('current-readout');
 const speedReadout = document.getElementById('speed-readout');
@@ -211,6 +213,9 @@ function syncUiFromState() {
   hudControls.classList.toggle('minimized', state.controlsMinimized);
   btnToggleControls.textContent = state.controlsMinimized ? '▴ Options' : '▾ Minimize';
   btnToggleControls.setAttribute('aria-expanded', state.controlsMinimized ? 'false' : 'true');
+  infoCard.classList.toggle('minimized', state.infoMinimized);
+  btnToggleInfo.textContent = state.infoMinimized ? '▴ Formulas' : '▾ Minimize';
+  btnToggleInfo.setAttribute('aria-expanded', state.infoMinimized ? 'false' : 'true');
   if (state.controlsMinimized && activeMeta) {
     const activeFields = [];
     if (state.showElectricField) activeFields.push('E');
@@ -677,6 +682,11 @@ btnPause.addEventListener('click', () => {
 btnInfo.addEventListener('click', () => {
   const isNowHidden = infoCard.classList.toggle('hidden');
   btnInfo.classList.toggle('active', !isNowHidden);
+});
+
+btnToggleInfo.addEventListener('click', () => {
+  state.infoMinimized = !state.infoMinimized;
+  syncUiFromState();
 });
 
 document.querySelectorAll('.preset-btn').forEach((btn) => {

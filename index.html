@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -42,11 +42,24 @@
       </div>
 
       <div id="physics-info-card" class="glass-card info-card hidden">
-        <div class="info-title">Field Readout at <span data-tex="r = 5.0\ \text{cm}">r = 5.0 cm</span></div>
-        <div id="readout-b" class="mono cyan">B = μ₀|I| / (2πr) = 20.0 μT  (Right-Hand Rule)</div>
-        <div id="readout-e" class="mono green">E_r = |λ| / (2πε₀r) = 899 V/m  (outward)</div>
-        <div id="readout-v" class="mono amber hidden">V = k_e q / r  (Equipotential surfaces)</div>
-        <div id="readout-carriers" class="info-note">Red (+) spheres flow with conventional current I.</div>
+        <div class="info-card-bar">
+          <div class="info-title">Field Readout at <span data-tex="r = 5.0\ \text{cm}">r = 5.0 cm</span></div>
+          <button
+            id="btn-toggle-info"
+            class="mini-btn collapse-panel-btn"
+            type="button"
+            aria-expanded="true"
+            aria-controls="physics-info-body"
+          >
+            ▾ Minimize
+          </button>
+        </div>
+        <div id="physics-info-body" class="info-card-body">
+          <div id="readout-b" class="mono cyan">B = μ₀|I| / (2πr) = 20.0 μT  (Right-Hand Rule)</div>
+          <div id="readout-e" class="mono green">E_r = |λ| / (2πε₀r) = 899 V/m  (outward)</div>
+          <div id="readout-v" class="mono amber hidden">V = k_e q / r  (Equipotential surfaces)</div>
+          <div id="readout-carriers" class="info-note">Red (+) spheres flow with conventional current I.</div>
+        </div>
       </div>
     </header>
 
@@ -358,6 +371,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

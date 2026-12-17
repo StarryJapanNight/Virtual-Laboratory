@@ -205,6 +205,32 @@ h1 {
   font-size: 12px;
 }
 
+.info-card.minimized {
+  padding: 8px 14px;
+  gap: 0;
+}
+
+.info-card-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.info-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-card.minimized .info-card-body {
+  display: none;
+}
+
+.info-card.minimized .info-title {
+  margin-bottom: 0;
+}
+
 .hidden {
   display: none !important;
 }
