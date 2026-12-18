@@ -13,7 +13,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=31';
+} from './fieldSolver.js?v=32';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -36,7 +36,7 @@ import {
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=12';
+} from './meshes.js?v=13';
 import {
   CameraPreset,
   CAPACITOR_HALF_DEPTH,
@@ -66,7 +66,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=13';
+} from './physics.js?v=14';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -944,6 +944,8 @@ export class WireEmWebRenderer {
       const wireScaleY = Math.max(1.0, vol * 0.85);
       const bottomY = -2.2 * wireScaleY - 0.08;
       setTranslateScale(this.modelMatrix, 0, bottomY + 2.25, 0, wireScaleY, 1, wireScaleY);
+    } else if (this.state.wireShape === WireShape.CYLINDRICAL_CAPACITOR) {
+      setTranslateScale(this.modelMatrix, 0, -0.55, 0, 1, 1, 1);
     } else {
       setIdentity(this.modelMatrix);
     }
@@ -1190,7 +1192,7 @@ export class WireEmWebRenderer {
         return charges;
       }
 
-      const yLevels = [-0.66, 0, 0.66];
+      const yLevels = [-1.6, -0.8, 0, 0.8, 1.6];
       const inAngles = [30, 82, 145, 205, 265, 325].map((d) => (d * Math.PI) / 180);
       const outAngles = [118, 175, 235, 295, 354].map((d) => (d * Math.PI) / 180);
       for (const y of yLevels) {

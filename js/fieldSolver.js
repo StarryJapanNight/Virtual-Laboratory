@@ -11,7 +11,7 @@ import {
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=13';
+} from './physics.js?v=14';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1296,7 +1296,7 @@ export function buildCylindricalCapacitorFieldData(volumeScale = 2.5) {
   const H = CYL_CAP_HALF_HEIGHT;
 
   // Discretized coaxial shells (+Q on inner cylinder r = a, -Q on outer cylinder r = bIn)
-  const ny = 16;
+  const ny = 26;
   const nPhi = 20;
   const samples = [];
   const wRing = 1.0 / (ny * nPhi);
@@ -1344,8 +1344,8 @@ export function buildCylindricalCapacitorFieldData(volumeScale = 2.5) {
   const maxR = Math.max(3.6, bOut * 2.1) + 1.1 * vol;
   const maxY = Math.max(3.0, H * 2.1) + 1.0 * vol;
 
-  // Radial coaxial interior lines (5 vertical slices x 12 azimuths; y=0 marked inPlane2D)
-  const yLevels = [-0.72, -0.36, 0, 0.36, 0.72];
+  // Radial coaxial interior lines (7 vertical slices x 12 azimuths; y=0 marked inPlane2D)
+  const yLevels = [-1.56, -1.04, -0.52, 0, 0.52, 1.04, 1.56];
   const nAz = 12;
   for (const y0 of yLevels) {
     const inPlane2D = y0 === 0;
