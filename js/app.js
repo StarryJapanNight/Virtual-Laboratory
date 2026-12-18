@@ -250,7 +250,7 @@ function syncUiFromState() {
   }
   const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere;
   toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
-  singlePolarityRow.classList.toggle('hidden', isTwoCharges || isBarMagnet || isHollowSphere);
+  singlePolarityRow.classList.toggle('hidden', !isPointCharge);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
   barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
@@ -621,6 +621,7 @@ function applyShapeSelection(nextShape) {
     if (state.wireShape === WireShape.STRAIGHT) {
       state.currentAmps = 4.0;
     }
+    state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = false;
     state.showMagneticField = true;
     state.showEquipotentials = false;
