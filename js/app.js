@@ -278,31 +278,35 @@ function syncUiFromState(rendererExtra = null) {
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
-  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isCylCapacitor && !isTwoCharges && !isStraight);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
-  if (isHollowSphere || isCapacitor || isCylCapacitor || isTwoCharges || isStraight) {
+  if (isHollowSphere) {
+    document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
+      btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
+    });
+    const shells = computeShellSurfaceCharges(state.concentricSphereCount, state.concentricCharges);
+    const fmtQ = (val) => (val > 0 ? `+${val}` : String(val));
+    for (let i = 0; i < 3; i++) {
+      sphereQRows[i].classList.toggle('hidden', i >= state.concentricSphereCount);
+      if (i < shells.length) {
+        const sh = shells[i];
+        sphereQSliders[i].value = String(sh.qNet);
+        sphereQReadouts[i].textContent = `${fmtQ(sh.qNet)} q · in:${fmtQ(sh.qIn)} / out:${fmtQ(sh.qOut)}`;
+        sphereQReadouts[i].className = `mono ${sh.qNet > 0 ? 'shell-q-pos' : sh.qNet < 0 ? 'shell-q-neg' : 'shell-q-zero'}`;
+      }
+    }
+  }
+  const hasProfileGraph = isHollowSphere || isCapacitor || isCylCapacitor || isTwoCharges || isStraight;
+  const showProfileGraph = state.viewMode === '2D' && hasProfileGraph;
+  hollowProfileCard.classList.toggle('hidden', !showProfileGraph);
+  if (showProfileGraph) {
     hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
     btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
-    btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
+    btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse graph' : 'Expand graph';
     btnHollowExpand.setAttribute('aria-expanded', state.hollowGraphExpanded ? 'true' : 'false');
     if (isHollowSphere) {
       hollowProfileTitle.textContent = 'Concentric Spheres';
-      document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
-        btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
-      });
-      const shells = computeShellSurfaceCharges(state.concentricSphereCount, state.concentricCharges);
-      const fmtQ = (val) => (val > 0 ? `+${val}` : String(val));
-      for (let i = 0; i < 3; i++) {
-        sphereQRows[i].classList.toggle('hidden', i >= state.concentricSphereCount);
-        if (i < shells.length) {
-          const sh = shells[i];
-          sphereQSliders[i].value = String(sh.qNet);
-          sphereQReadouts[i].textContent = `${fmtQ(sh.qNet)} q · in:${fmtQ(sh.qIn)} / out:${fmtQ(sh.qOut)}`;
-          sphereQReadouts[i].className = `mono ${sh.qNet > 0 ? 'shell-q-pos' : sh.qNet < 0 ? 'shell-q-neg' : 'shell-q-zero'}`;
-        }
-      }
       hollowProfile.update(
         state.concentricSphereCount,
         state.concentricCharges,
