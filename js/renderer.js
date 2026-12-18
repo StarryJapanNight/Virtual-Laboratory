@@ -58,6 +58,26 @@ export const MAX_ZOOM = 2.4;
 const MIN_MAGNETIC_STRENGTH = 0.06;
 const MIN_ELECTRIC_STRENGTH = 0.06;
 
+function buildBitReversedIndices(powerOfTwo) {
+  const bits = Math.round(Math.log2(powerOfTwo));
+  const out = new Array(powerOfTwo);
+  for (let i = 0; i < powerOfTwo; i++) {
+    let rev = 0;
+    let v = i;
+    for (let b = 0; b < bits; b++) {
+      rev = (rev << 1) | (v & 1);
+      v >>= 1;
+    }
+    out[i] = rev;
+  }
+  return out;
+}
+
+const SLOT_ORDER_32 = buildBitReversedIndices(32);
+const SLOT_ORDER_64 = buildBitReversedIndices(64);
+const SLOT_ORDER_128 = buildBitReversedIndices(128);
+const STRAIGHT_STRAND_ORDER = [0, 2, 1, 3, 4];
+
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, source);
@@ -816,13 +836,17 @@ export class WireEmWebRenderer {
       const pathInfo = this.curvedCache && this.curvedCache.data.pathInfo;
       if (!pathInfo) return charges;
       const { points, closed, wireRadius } = pathInfo;
-      const baseCount = s.wireShape === WireShape.TOROID ? 48 : s.wireShape === WireShape.COIL ? 24 : 8;
-      const maxExtra = s.wireShape === WireShape.TOROID ? 64 : s.wireShape === WireShape.COIL ? 40 : 18;
-      const numBalls = Math.round(baseCount + maxExtra * iMag);
-      const ballRadius = s.wireShape === WireShape.TOROID ? 0.024 : wireRadius * 0.44;
-      const speedScale = s.wireShape === WireShape.TOROID ? 0.045 : s.wireShape === WireShape.COIL ? 0.09 : 0.26;
+      const isToroid = s.wireShape === WireShape.TOROID;
+      const isCoil = s.wireShape === WireShape.COIL;
+      const totalSlots = isToroid ? 128 : isCoil ? 64 : 32;
+      const minBalls = isToroid ? 32 : isCoil ? 24 : 8;
+      const slotOrder = isToroid ? SLOT_ORDER_128 : isCoil ? SLOT_ORDER_64 : SLOT_ORDER_32;
+      const numBalls = Math.min(totalSlots, Math.round(minBalls + (totalSlots - minBalls) * iMag));
+      const ballRadius = isToroid ? 0.024 : wireRadius * 0.44;
+      const speedScale = isToroid ? 0.045 : isCoil ? 0.09 : 0.22;
+      const flowShift = this.currentFlowTime * speedScale;
       for (let i = 0; i < numBalls; i++) {
-        const u = i / numBalls + this.currentFlowTime * speedScale;
+        const u = slotOrder[i] / totalSlots + flowShift;
         const sample = samplePathAt(points, u, closed);
         charges.push({ x: sample.pos.x, y: sample.pos.y, z: sample.pos.z, radius: ballRadius, sign: s.chargePolarity.sign });
       }
@@ -831,19 +855,24 @@ export class WireEmWebRenderer {
 
     const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
     const wireScaleY = Math.max(1.0, vol * 0.85);
-    const numCharges = Math.max(3, Math.round((3 + 9 * iMag) * wireScaleY));
+    const totalSlots = 32;
+    const minCharges = 6;
+    const numCharges = Math.min(totalSlots, Math.round(minCharges + (totalSlots - minCharges) * iMag));
     const halfSpan = 2.0 * wireScaleY;
     const span = halfSpan * 2.0;
-    const azimuths = iMag >= 0.75 ? 5 : iMag >= 0.25 ? 4 : 2;
+    const activeStrands = iMag >= 0.75 ? 5 : iMag >= 0.25 ? 4 : 2;
+    const totalStrands = 5;
     const ballRadius = 0.042;
     const rOrbit = 0.082;
-    for (let k = 0; k < azimuths; k++) {
-      const phi = (k * TWO_PI) / azimuths;
+    const flowShift = this.currentFlowTime * 0.16;
+    for (let si = 0; si < activeStrands; si++) {
+      const k = STRAIGHT_STRAND_ORDER[si];
+      const phi = (k * TWO_PI) / totalStrands;
       const px = rOrbit * Math.cos(phi);
       const pz = rOrbit * Math.sin(phi);
-      const stagger = (k / azimuths) * (1 / numCharges);
+      const stagger = k / (totalStrands * totalSlots);
       for (let i = 0; i < numCharges; i++) {
-        let u = (i / numCharges + stagger + this.currentFlowTime * 0.45) % 1;
+        let u = (SLOT_ORDER_32[i] / totalSlots + stagger + flowShift) % 1;
         if (u < 0) u += 1;
         const y = -halfSpan + u * span;
         charges.push({ x: px, y, z: pz, radius: ballRadius, sign: s.chargePolarity.sign });
