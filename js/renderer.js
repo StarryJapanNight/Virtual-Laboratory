@@ -3145,7 +3145,7 @@ export class WireEmWebRenderer {
     };
 
     this.droppedParticles.push(particle);
-    if (this.droppedParticles.length > 8) {
+    if (this.droppedParticles.length > 10) {
       this.droppedParticles.shift();
     }
     return particle;
