@@ -68,6 +68,7 @@ body {
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
+  z-index: 30;
 }
 
 .hud-top > * {
@@ -393,7 +394,7 @@ h1 {
 /* 3D Right-Hand Rule Axes (Single Charge only) */
 .rhr-card {
   position: absolute;
-  top: 108px;
+  top: 164px;
   left: 12px;
   width: 196px;
   padding: 9px 11px 8px;
@@ -671,6 +672,11 @@ h1 {
   gap: 10px;
 }
 
+.top-card .shape-dropdown-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+}
+
 .shape-dropdown {
   position: relative;
   flex: 1;
@@ -743,7 +749,7 @@ h1 {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  left: -38px;
+  left: 0;
   z-index: 40;
   max-height: 360px;
   overflow-y: auto;
@@ -756,14 +762,6 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 3px;
-}
-
-@media (max-width: 819px) {
-  .shape-dropdown-menu {
-    top: auto;
-    bottom: calc(100% + 6px);
-    left: 0;
-  }
 }
 
 .shape-option {

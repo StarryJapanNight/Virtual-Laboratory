@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -38,6 +38,36 @@
             <span class="legend-item"><span class="legend-b">B</span><span class="legend-bar-b"></span></span>
             <span class="legend-item"><span class="legend-e">E</span><span class="legend-bar-e"></span></span>
           </div>
+        </div>
+
+        <!-- Source Shape Custom Dropdown (with preview thumbnails) -->
+        <div class="shape-dropdown-row">
+          <span class="control-label">Source Shape</span>
+          <div id="shape-dropdown" class="shape-dropdown">
+            <button
+              id="shape-dropdown-btn"
+              class="shape-trigger"
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-labelledby="shape-trigger-label"
+            >
+              <span id="shape-trigger-preview" class="shape-preview-thumb"></span>
+              <span id="shape-trigger-label" class="shape-trigger-label">Straight Wire</span>
+              <span class="shape-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div id="shape-dropdown-menu" class="shape-dropdown-menu hidden" role="listbox" aria-label="Source Shape"></div>
+          </div>
+          <select id="select-shape" class="sr-only" aria-hidden="true" tabindex="-1">
+            <option value="STRAIGHT">Straight Wire</option>
+            <option value="LOOP">Loop</option>
+            <option value="COIL">Solenoid</option>
+            <option value="TOROID">Toroid</option>
+            <option value="BAR_MAGNET">Bar Magnet</option>
+            <option value="HOLLOW_SPHERE">Concentric Spheres</option>
+            <option value="POINT_CHARGE">Single Charge</option>
+            <option value="TWO_CHARGES">Two Static Charges</option>
+          </select>
         </div>
       </div>
     </header>
@@ -119,37 +149,7 @@
       </div>
 
       <div id="hud-controls-body" class="hud-controls-body">
-        <!-- Wire / Source Shape Custom Dropdown (top of panel, with preview thumbnails) -->
-      <div class="shape-dropdown-row">
-        <span class="control-label">Source Shape</span>
-        <div id="shape-dropdown" class="shape-dropdown">
-          <button
-            id="shape-dropdown-btn"
-            class="shape-trigger"
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-            aria-labelledby="shape-trigger-label"
-          >
-            <span id="shape-trigger-preview" class="shape-preview-thumb"></span>
-            <span id="shape-trigger-label" class="shape-trigger-label">Straight Wire</span>
-            <span class="shape-chevron" aria-hidden="true">▾</span>
-          </button>
-          <div id="shape-dropdown-menu" class="shape-dropdown-menu hidden" role="listbox" aria-label="Source Shape"></div>
-        </div>
-        <select id="select-shape" class="sr-only" aria-hidden="true" tabindex="-1">
-          <option value="STRAIGHT">Straight Wire</option>
-          <option value="LOOP">Loop</option>
-          <option value="COIL">Solenoid</option>
-          <option value="TOROID">Toroid</option>
-          <option value="BAR_MAGNET">Bar Magnet</option>
-          <option value="HOLLOW_SPHERE">Concentric Spheres</option>
-          <option value="POINT_CHARGE">Single Charge</option>
-          <option value="TWO_CHARGES">Two Static Charges</option>
-        </select>
-      </div>
-
-      <!-- Field Visibility Toggles -->
+        <!-- Field Visibility Toggles -->
       <div class="toggle-row">
         <label class="field-toggle green-toggle">
           <span class="toggle-label">
