@@ -753,7 +753,7 @@ export class WireEmWebRenderer {
       gl.cullFace(gl.BACK);
       for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
         setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
-        this.drawLitMesh(this.bottleRingMesh, 0.72, 0.8, 0.92, 0.18, 0.12);
+        this.drawLitMesh(this.bottleRingMesh, 0.94, 0.74, 0.24, 0.20, 0.24);
       }
       gl.disable(gl.CULL_FACE);
       return;
@@ -801,7 +801,7 @@ export class WireEmWebRenderer {
       setTranslateScale(this.modelMatrix, 0, 0, 0, 0.35, wireH, 0.35);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
-      this.drawLitMesh(this.cylinderMesh, 0.72, 0.8, 0.92, is2D ? 0.45 : 0.17, 0.1);
+      this.drawLitMesh(this.cylinderMesh, 0.94, 0.74, 0.24, is2D ? 0.45 : 0.20, 0.24);
       gl.cullFace(gl.BACK);
       gl.disable(gl.CULL_FACE);
       return;
@@ -816,7 +816,7 @@ export class WireEmWebRenderer {
     setIdentity(this.modelMatrix);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
-    this.drawLitMesh(tubeMesh, 0.72, 0.8, 0.92, 0.18, 0.12);
+    this.drawLitMesh(tubeMesh, 0.94, 0.74, 0.24, 0.20, 0.24);
     gl.disable(gl.CULL_FACE);
   }
 
@@ -839,7 +839,7 @@ export class WireEmWebRenderer {
         setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
         multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
         gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
-        gl.uniform4f(this.lineShader.uColor, 0.76, 0.86, 0.98, 0.46);
+        gl.uniform4f(this.lineShader.uColor, 0.98, 0.80, 0.30, 0.50);
         gl.drawArrays(gl.LINES, 0, this.bottleRingCageMesh.vertexCount);
       }
       return;
@@ -999,7 +999,7 @@ export class WireEmWebRenderer {
     }
     multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
     gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
-    gl.uniform4f(this.lineShader.uColor, 0.76, 0.86, 0.98, 0.46);
+    gl.uniform4f(this.lineShader.uColor, 0.98, 0.80, 0.30, 0.50);
     gl.lineWidth(1.5);
     gl.drawArrays(gl.LINES, 0, mesh.vertexCount);
   }
