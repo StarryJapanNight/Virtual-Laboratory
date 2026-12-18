@@ -9,12 +9,12 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=11';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=34';
-import { HollowSphereProfile } from './hollowProfile.js?v=11';
+} from './physics.js?v=12';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=36';
+import { HollowSphereProfile } from './hollowProfile.js?v=13';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js?v=11';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=12';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
@@ -193,6 +193,7 @@ const readoutCarriers = document.getElementById('readout-carriers');
 const STATIC_NO_B_SHAPES = new Set([
   WireShape.FLAT_DISK,
   WireShape.CAPACITOR,
+  WireShape.CYLINDRICAL_CAPACITOR,
   WireShape.HOLLOW_SPHERE,
   WireShape.TWO_CHARGES,
 ]);
@@ -263,12 +264,13 @@ function syncUiFromState(rendererExtra = null) {
   const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
   const isFlatDisk = state.wireShape === WireShape.FLAT_DISK;
   const isCapacitor = state.wireShape === WireShape.CAPACITOR;
-  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor;
+  const isCylCapacitor = state.wireShape === WireShape.CYLINDRICAL_CAPACITOR;
+  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor && !isCylCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
   });
   toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
-  singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk && !isCapacitor);
+  singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk && !isCapacitor && !isCylCapacitor);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
   barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
@@ -277,11 +279,11 @@ function syncUiFromState(rendererExtra = null) {
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
-  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isTwoCharges);
+  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isCylCapacitor && !isTwoCharges);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
-  if (isHollowSphere || isCapacitor || isTwoCharges) {
+  if (isHollowSphere || isCapacitor || isCylCapacitor || isTwoCharges) {
     hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
     btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
     btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
@@ -310,8 +312,16 @@ function syncUiFromState(rendererExtra = null) {
         state.hollowGraphExpanded
       );
     } else if (isCapacitor) {
-      hollowProfileTitle.textContent = 'Capacitor';
+      hollowProfileTitle.textContent = 'Rectangular Capacitor';
       hollowProfile.updateCapacitor(
+        state.chargePolarity.sign,
+        state.showElectricField,
+        state.showEquipotentials,
+        state.hollowGraphExpanded
+      );
+    } else if (isCylCapacitor) {
+      hollowProfileTitle.textContent = 'Cylindrical Capacitor';
+      hollowProfile.updateCylindricalCapacitor(
         state.chargePolarity.sign,
         state.showElectricField,
         state.showEquipotentials,
@@ -367,9 +377,11 @@ function syncUiFromState(rendererExtra = null) {
       ? 'Disk Charge'
       : isCapacitor
         ? 'Top Plate'
-        : isHollowSphere
-          ? 'Shell Charge (Q)'
-          : `Flowing Charges (${driftArrow})`;
+        : isCylCapacitor
+          ? 'Inner Cylinder'
+          : isHollowSphere
+            ? 'Shell Charge (Q)'
+            : `Flowing Charges (${driftArrow})`;
 
   const speedDir = state.chargeSpeed > 0.05 ? '↑ +Y' : state.chargeSpeed < -0.05 ? '↓ -Y' : 'At Rest';
   const speedPrefix = state.chargeSpeed >= 0 ? '+' : '';
@@ -441,6 +453,22 @@ function syncUiFromState(rendererExtra = null) {
       isPosTop
         ? 'Top (+) and bottom (−) plates produce strong downward E inside and weaker perpendicular E outside.'
         : 'Top (−) and bottom (+) plates produce strong upward E inside and weaker perpendicular E outside.'
+    );
+  } else if (state.wireShape === WireShape.CYLINDRICAL_CAPACITOR) {
+    const isPosInner = state.chargePolarity.id === 'POSITIVE';
+    const eDir = isPosInner ? 'radially outward' : 'radially inward';
+    renderFormulaLine(
+      readoutE,
+      'E(r) = \\dfrac{\\lambda}{2\\pi\\varepsilon_0 r} = \\dfrac{Q}{2\\pi\\varepsilon_0 L\\,r}',
+      `(${eDir}, a < r < b; 0 outside)`,
+      `E(r) = λ / (2πε₀ r) = Q / (2πε₀ L r)  (${eDir}, a<r<b)`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
+      isPosInner
+        ? 'Inner (+) cylinder and outer (−) coaxial shell produce 1/r radial E between r = a and r = b.'
+        : 'Inner (−) cylinder and outer (+) coaxial shell produce inward 1/r E between r = a and r = b.'
     );
   } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
     const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);
@@ -616,6 +644,13 @@ function syncUiFromState(rendererExtra = null) {
         '(+V red plate, V = 0 midplane, −V blue plate)',
         'V(y) = E·y  (+V red, V=0 midplane, −V blue)'
       );
+    } else if (state.wireShape === WireShape.CYLINDRICAL_CAPACITOR) {
+      renderFormulaLine(
+        readoutV,
+        '\\Delta V = \\dfrac{\\lambda}{2\\pi\\varepsilon_0}\\ln\\!\\left(\\dfrac{b}{a}\\right)',
+        '(coaxial cylindrical equipotential shells)',
+        'ΔV = (λ / 2πε₀) ln(b/a)  (coaxial cylindrical equipotential shells)'
+      );
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
       renderFormulaLine(
         readoutV,
@@ -703,7 +738,11 @@ function applyShapeDefaults(targetShape, resetAll = false) {
     if (resetAll) {
       state.chargePolarity = ChargePolarity.POSITIVE;
     }
-  } else if (targetShape === WireShape.FLAT_DISK || targetShape === WireShape.CAPACITOR) {
+  } else if (
+    targetShape === WireShape.FLAT_DISK ||
+    targetShape === WireShape.CAPACITOR ||
+    targetShape === WireShape.CYLINDRICAL_CAPACITOR
+  ) {
     state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = true;
     state.showMagneticField = false;

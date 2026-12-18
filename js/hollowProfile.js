@@ -2,9 +2,12 @@ import {
   CAPACITOR_HALF_GAP,
   CAPACITOR_HALF_THICKNESS,
   computeShellSurfaceCharges,
+  CYL_CAP_INNER_RADIUS,
+  CYL_CAP_OUTER_INNER_RADIUS,
+  CYL_CAP_OUTER_OUTER_RADIUS,
   evaluateConcentricSpheres,
-} from './physics.js?v=11';
-import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=27';
+} from './physics.js?v=12';
+import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=29';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -655,6 +658,172 @@ export class HollowSphereProfile {
     for (const item of labels) {
       this.svg.appendChild(svgEl('text', {
         x: xOf(item.x).toFixed(1),
+        y: labelY,
+        'text-anchor': 'middle',
+        fill: item.fill,
+        'font-size': expanded ? 10 : 8.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, item.text));
+    }
+  }
+
+  updateCylindricalCapacitor(polaritySign, showE, showV, expanded = false) {
+    const sign = polaritySign >= 0 ? 1 : -1;
+    const sig = `cyl|${sign}|${showE ? 1 : 0}|${showV ? 1 : 0}|${expanded ? 1 : 0}`;
+    if (sig === this.lastSignature) return;
+    this.lastSignature = sig;
+
+    renderMathEl(
+      this.subEl,
+      sign > 0 ? '+\\text{Inner} / -\\text{Outer}' : '-\\text{Inner} / +\\text{Outer}',
+      sign > 0 ? '+Inner / −Outer' : '−Inner / +Outer'
+    );
+    this.svg.textContent = '';
+
+    const vbW = expanded ? 460 : 276;
+    const vbH = expanded ? 276 : 150;
+    this.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+    const left = expanded ? 40 : 24;
+    const right = expanded ? 444 : 266;
+    const w = right - left;
+    const a = CYL_CAP_INNER_RADIUS;
+    const bIn = CYL_CAP_OUTER_INNER_RADIUS;
+    const bOut = CYL_CAP_OUTER_OUTER_RADIUS;
+    const rMax = 1.85;
+    const xOfR = (r) => left + (r / rMax) * w;
+
+    const innerFill = sign > 0 ? 'rgba(251, 113, 133, 0.25)' : 'rgba(96, 165, 250, 0.25)';
+    const outerFill = sign > 0 ? 'rgba(96, 165, 250, 0.25)' : 'rgba(251, 113, 133, 0.25)';
+    const innerColor = sign > 0 ? '#fb7185' : '#60a5fa';
+    const outerColor = sign > 0 ? '#60a5fa' : '#fb7185';
+    const rMidZero = Math.sqrt(a * bIn);
+
+    const drawGuides = (yTop, yBottom, midY, label, active, labelColor, titleText) => {
+      const bands = [
+        { r0: 0, r1: a, fill: innerFill },
+        { r0: bIn, r1: bOut, fill: outerFill },
+      ];
+      for (const bd of bands) {
+        const x0 = xOfR(bd.r0);
+        const x1 = xOfR(bd.r1);
+        this.svg.appendChild(svgEl('rect', {
+          x: x0.toFixed(1),
+          y: yTop - 2,
+          width: Math.max(3, x1 - x0).toFixed(1),
+          height: yBottom - yTop + 4,
+          fill: bd.fill,
+        }));
+      }
+      this.svg.appendChild(svgEl('line', {
+        x1: xOfR(rMidZero).toFixed(1),
+        y1: yTop - 2,
+        x2: xOfR(rMidZero).toFixed(1),
+        y2: yBottom + 2,
+        stroke: 'rgba(148, 163, 184, 0.24)',
+        'stroke-width': 1,
+        'stroke-dasharray': '3 3',
+      }));
+      this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
+    };
+
+    // 1. E(r): 0 inside inner metal (r < a), sign*(a/r) in gap (a < r < b), 0 outside (r > b)
+    const eTop = 14;
+    const eBot = expanded ? 120 : 66;
+    const eMid = (eTop + eBot) * 0.5;
+    const eHalf = (eBot - eTop) * (expanded ? 0.42 : 0.44);
+    drawGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'Electric Field E(r)');
+
+    const xA = xOfR(a);
+    const xBIn = xOfR(bIn);
+    const ePts = [`${left.toFixed(1)},${eMid.toFixed(1)}`, `${xA.toFixed(1)},${eMid.toFixed(1)}`];
+    const gapSteps = expanded ? 28 : 20;
+    for (let k = 0; k <= gapSteps; k++) {
+      const r = a + ((bIn - a) * k) / gapSteps;
+      const eNorm = sign * (a / r);
+      ePts.push(`${xOfR(r).toFixed(1)},${(eMid - eNorm * eHalf).toFixed(1)}`);
+    }
+    ePts.push(`${xBIn.toFixed(1)},${eMid.toFixed(1)}`, `${right.toFixed(1)},${eMid.toFixed(1)}`);
+
+    this.svg.appendChild(svgEl('polyline', {
+      points: ePts.join(' '),
+      fill: 'none',
+      stroke: '#4ade80',
+      'stroke-width': expanded ? 2.6 : 2.0,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showE ? 1 : 0.28,
+    }));
+
+    if (expanded) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfR(0.5 * (a + bIn)).toFixed(1),
+        y: sign > 0 ? eTop + 22 : eBot - 8,
+        'text-anchor': 'middle',
+        fill: '#86efac',
+        'font-size': 9.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, 'E ∝ 1/r'));
+    }
+
+    // 2. V(r): flat inner plateau, logarithmic decay across [a, b], flat outer plateau
+    const vTop = expanded ? 144 : 80;
+    const vBot = expanded ? 248 : 132;
+    const vMid = (vTop + vBot) * 0.5;
+    const vHalf = (vBot - vTop) * (expanded ? 0.38 : 0.40);
+    drawGuides(vTop, vBot, vMid, 'V', showV, innerColor, 'Electric Potential V(r)');
+
+    const vInY = vMid - sign * vHalf;
+    const vOutY = vMid + sign * vHalf;
+    const lnRatio = Math.log(bIn / a);
+
+    const vLeftPts = [`${left.toFixed(1)},${vInY.toFixed(1)}`, `${xA.toFixed(1)},${vInY.toFixed(1)}`];
+    for (let k = 1; k <= gapSteps; k++) {
+      const r = a + ((rMidZero - a) * k) / gapSteps;
+      const val = sign * (1 - (2 * Math.log(r / a)) / lnRatio);
+      vLeftPts.push(`${xOfR(r).toFixed(1)},${(vMid - val * vHalf).toFixed(1)}`);
+    }
+    const vRightPts = [`${xOfR(rMidZero).toFixed(1)},${vMid.toFixed(1)}`];
+    for (let k = 1; k <= gapSteps; k++) {
+      const r = rMidZero + ((bIn - rMidZero) * k) / gapSteps;
+      const val = sign * (1 - (2 * Math.log(r / a)) / lnRatio);
+      vRightPts.push(`${xOfR(r).toFixed(1)},${(vMid - val * vHalf).toFixed(1)}`);
+    }
+    vRightPts.push(`${right.toFixed(1)},${vOutY.toFixed(1)}`);
+
+    for (const seg of [
+      { pts: vLeftPts, col: innerColor },
+      { pts: vRightPts, col: outerColor },
+    ]) {
+      this.svg.appendChild(svgEl('polyline', {
+        points: seg.pts.join(' '),
+        fill: 'none',
+        stroke: seg.col,
+        'stroke-width': expanded ? 2.6 : 2.1,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        opacity: showV ? 1 : 0.28,
+      }));
+    }
+    this.svg.appendChild(svgEl('circle', {
+      cx: xOfR(rMidZero).toFixed(1),
+      cy: vMid.toFixed(1),
+      r: expanded ? 3.2 : 2.4,
+      fill: '#e2e8f0',
+      opacity: showV ? 0.92 : 0.28,
+    }));
+
+    const labelY = expanded ? 267 : 146;
+    const labels = [
+      { r: a, text: sign > 0 ? 'a (+)' : 'a (−)', fill: innerColor },
+      { r: rMidZero, text: expanded ? 'V=0' : '0', fill: '#94a3b8' },
+      { r: 0.5 * (bIn + bOut), text: sign > 0 ? 'b (−)' : 'b (+)', fill: outerColor },
+    ];
+    for (const item of labels) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfR(item.r).toFixed(1),
         y: labelY,
         'text-anchor': 'middle',
         fill: item.fill,

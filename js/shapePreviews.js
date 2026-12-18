@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js?v=11';
+import { WireShape } from './physics.js?v=12';
 
 export const SHAPE_OPTIONS = [
   {
@@ -107,7 +107,7 @@ export const SHAPE_OPTIONS = [
   },
   {
     id: WireShape.CAPACITOR,
-    label: 'Capacitor',
+    label: 'Rectangular Capacitor',
     hint: 'Parallel plates · uniform E inside',
     svg: `
       <svg viewBox="0 0 38 26" aria-hidden="true">
@@ -117,6 +117,25 @@ export const SHAPE_OPTIONS = [
         <path d="M30 7 C35 9 35 17 30 19 M8 7 C3 9 3 17 8 19" fill="none" stroke="#4ade80" stroke-width="1.1" stroke-linecap="round"/>
         <rect x="7" y="4.5" width="24" height="3.2" rx="1.2" fill="rgba(245,56,61,0.7)" stroke="#fca5a5" stroke-width="1"/>
         <rect x="7" y="18.3" width="24" height="3.2" rx="1.2" fill="rgba(66,112,250,0.7)" stroke="#93c5fd" stroke-width="1"/>
+      </svg>
+    `,
+  },
+  {
+    id: WireShape.CYLINDRICAL_CAPACITOR,
+    label: 'Cylindrical Capacitor',
+    hint: 'Coaxial shells · 1/r radial E inside',
+    svg: `
+      <svg viewBox="0 0 38 26" aria-hidden="true">
+        <circle cx="19" cy="13" r="10.2" fill="none" stroke="#60a5fa" stroke-width="2.3"/>
+        <line x1="19" y1="6.4" x2="19" y2="4.0" stroke="#4ade80" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="19" y1="19.6" x2="19" y2="22.0" stroke="#4ade80" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="12.4" y1="13" x2="10.0" y2="13" stroke="#4ade80" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="25.6" y1="13" x2="28.0" y2="13" stroke="#4ade80" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="14.4" y1="8.4" x2="12.7" y2="6.7" stroke="#4ade80" stroke-width="1.15" stroke-linecap="round"/>
+        <line x1="23.6" y1="17.6" x2="25.3" y2="19.3" stroke="#4ade80" stroke-width="1.15" stroke-linecap="round"/>
+        <line x1="23.6" y1="8.4" x2="25.3" y2="6.7" stroke="#4ade80" stroke-width="1.15" stroke-linecap="round"/>
+        <line x1="14.4" y1="17.6" x2="12.7" y2="19.3" stroke="#4ade80" stroke-width="1.15" stroke-linecap="round"/>
+        <circle cx="19" cy="13" r="3.4" fill="#f5383d" stroke="#fca5a5" stroke-width="1"/>
       </svg>
     `,
   },

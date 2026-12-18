@@ -3,11 +3,15 @@ import {
   CAPACITOR_HALF_GAP,
   CAPACITOR_HALF_THICKNESS,
   CAPACITOR_HALF_WIDTH,
+  CYL_CAP_HALF_HEIGHT,
+  CYL_CAP_INNER_RADIUS,
+  CYL_CAP_OUTER_INNER_RADIUS,
+  CYL_CAP_OUTER_OUTER_RADIUS,
   FLAT_DISK_HALF_THICKNESS,
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=11';
+} from './physics.js?v=12';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1268,4 +1272,101 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
   }
 
   return { bLines: [], eLines, bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells };
+}
+
+export function buildCylindricalCapacitorFieldData(volumeScale = 2.5) {
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
+  const a = CYL_CAP_INNER_RADIUS;
+  const bIn = CYL_CAP_OUTER_INNER_RADIUS;
+  const bOut = CYL_CAP_OUTER_OUTER_RADIUS;
+  const H = CYL_CAP_HALF_HEIGHT;
+
+  // Discretized coaxial shells (+Q on inner cylinder r = a, -Q on outer cylinder r = bIn)
+  const ny = 16;
+  const nPhi = 20;
+  const samples = [];
+  const wRing = 1.0 / (ny * nPhi);
+  for (let iy = 0; iy < ny; iy++) {
+    const sy = -H + (2 * H * (iy + 0.5)) / ny;
+    for (let ip = 0; ip < nPhi; ip++) {
+      const phi = (TWO_PI * ip) / nPhi;
+      const c = Math.cos(phi);
+      const s = Math.sin(phi);
+      samples.push({ x: a * c, y: sy, z: a * s, q: wRing });
+      samples.push({ x: bIn * c, y: sy, z: bIn * s, q: -wRing });
+    }
+  }
+
+  const softSq = 0.015;
+  const scaleV = 11.0;
+  const evalV = (x, y, z) => {
+    let v = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const p = samples[i];
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const dz = z - p.z;
+      v += p.q / Math.sqrt(dx * dx + dy * dy + dz * dz + softSq);
+    }
+    return scaleV * v;
+  };
+  const evalE = (x, y, z) => {
+    const h = 0.014;
+    const ex = -(evalV(x + h, y, z) - evalV(x - h, y, z)) / (2 * h);
+    const ey = -(evalV(x, y + h, z) - evalV(x, y - h, z)) / (2 * h);
+    const ez = -(evalV(x, y, z + h) - evalV(x, y, z - h)) / (2 * h);
+    return { x: ex, y: ey, z: ez, mag: Math.hypot(ex, ey, ez) };
+  };
+
+  const insideCyls = (x, y, z) => {
+    const rho = Math.hypot(x, z);
+    const inInner = rho < a + 0.025 && Math.abs(y) < H + 0.025;
+    const inOuter = rho > bIn - 0.025 && rho < bOut + 0.025 && Math.abs(y) < H + 0.025;
+    return inInner || inOuter;
+  };
+
+  const eLines = [];
+  const maxSteps = 90;
+  const maxR = Math.max(3.6, bOut * 2.1) + 1.1 * vol;
+  const maxY = Math.max(3.0, H * 2.1) + 1.0 * vol;
+
+  // Radial coaxial interior lines (5 vertical slices x 12 azimuths; y=0 marked inPlane2D)
+  const yLevels = [-0.72, -0.36, 0, 0.36, 0.72];
+  const nAz = 12;
+  for (const y0 of yLevels) {
+    const inPlane2D = y0 === 0;
+    for (let k = 0; k < nAz; k++) {
+      const phi = (TWO_PI * k) / nAz;
+      const seed = { x: (a + 0.036) * Math.cos(phi), y: y0, z: (a + 0.036) * Math.sin(phi) };
+      const pts = integrateStreamline(seed, evalE, 0.065, maxSteps, maxR, maxY, [], 0, false, insideCyls);
+      if (pts.length >= 4) {
+        eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+      }
+    }
+  }
+
+  // Top & bottom rim fringing arcs curving over the ends of the cylinders
+  const nRim = 8;
+  for (const sy of [-1, 1]) {
+    for (let k = 0; k < nRim; k++) {
+      const phi = (TWO_PI * k) / nRim + 0.2;
+      const c = Math.cos(phi);
+      const s = Math.sin(phi);
+      const rimSeeds = [
+        { x: (a + 0.032) * c, y: sy * (H - 0.04), z: (a + 0.032) * s },
+        { x: (a * 0.78) * c, y: sy * (H + 0.042), z: (a * 0.78) * s },
+      ];
+      for (const seed of rimSeeds) {
+        const pts = integrateStreamline(seed, evalE, 0.072, maxSteps, maxR, maxY, [], 0, false, insideCyls);
+        if (pts.length >= 4) {
+          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D: false });
+        }
+      }
+    }
+  }
+
+  normalizeFieldLines(eLines);
+
+  // Analytical 3D cutaway shells & 2D circles are rendered directly for smooth coaxial symmetry.
+  return { bLines: [], eLines, bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [] };
 }

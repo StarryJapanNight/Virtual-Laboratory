@@ -1,4 +1,4 @@
-import { TWO_PI } from './physics.js?v=11';
+import { TWO_PI } from './physics.js?v=12';
 
 function addVertex(out, x, y, z, nx, ny, nz) {
   out.push(x, y, z, nx, ny, nz);
@@ -452,6 +452,104 @@ export function buildContourLineMeshXY(gl, contourSegments, rotateToXAxis = fals
       out.push(seg.r0, seg.y0, zPlane, seg.r1, seg.y1, zPlane);
       out.push(-seg.r0, seg.y0, zPlane, -seg.r1, seg.y1, zPlane);
     }
+  }
+  return uploadVbo(gl, out, 3);
+}
+
+/**
+ * Thick hollow coaxial cylindrical shell spanning [startAngle, endAngle] around +Y,
+ * with solid top/bottom annular rims and capped radial cutaway walls.
+ */
+export function buildHollowCylinderArcMesh(gl, rInner, rOuter, halfH, startAngle, endAngle, segments = 48) {
+  const out = [];
+  const span = endAngle - startAngle;
+  for (let i = 0; i < segments; i++) {
+    const a0 = startAngle + (span * i) / segments;
+    const a1 = startAngle + (span * (i + 1)) / segments;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+
+    const ix0 = rInner * c0, iz0 = rInner * s0;
+    const ix1 = rInner * c1, iz1 = rInner * s1;
+    const ox0 = rOuter * c0, oz0 = rOuter * s0;
+    const ox1 = rOuter * c1, oz1 = rOuter * s1;
+
+    // Outer wall
+    addTri(out, ox0, -halfH, oz0, c0, 0, s0, ox1, -halfH, oz1, c1, 0, s1, ox1, halfH, oz1, c1, 0, s1);
+    addTri(out, ox0, -halfH, oz0, c0, 0, s0, ox1, halfH, oz1, c1, 0, s1, ox0, halfH, oz0, c0, 0, s0);
+
+    // Inner wall
+    addTri(out, ix0, -halfH, iz0, -c0, 0, -s0, ix1, halfH, iz1, -c1, 0, -s1, ix1, -halfH, iz1, -c1, 0, -s1);
+    addTri(out, ix0, -halfH, iz0, -c0, 0, -s0, ix0, halfH, iz0, -c0, 0, -s0, ix1, halfH, iz1, -c1, 0, -s1);
+
+    // Top annular ring
+    addTri(out, ix0, halfH, iz0, 0, 1, 0, ox0, halfH, oz0, 0, 1, 0, ox1, halfH, oz1, 0, 1, 0);
+    addTri(out, ix0, halfH, iz0, 0, 1, 0, ox1, halfH, oz1, 0, 1, 0, ix1, halfH, iz1, 0, 1, 0);
+
+    // Bottom annular ring
+    addTri(out, ix0, -halfH, iz0, 0, -1, 0, ox1, -halfH, oz1, 0, -1, 0, ox0, -halfH, oz0, 0, -1, 0);
+    addTri(out, ix0, -halfH, iz0, 0, -1, 0, ix1, -halfH, iz1, 0, -1, 0, ox1, -halfH, oz1, 0, -1, 0);
+  }
+
+  // Radial cutaway wall caps at startAngle and endAngle
+  const addEndCap = (angle, flipSign) => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const nx = flipSign * -s, nz = flipSign * c;
+    const ix = rInner * c, iz = rInner * s;
+    const ox = rOuter * c, oz = rOuter * s;
+    addTri(out, ix, -halfH, iz, nx, 0, nz, ox, -halfH, oz, nx, 0, nz, ox, halfH, oz, nx, 0, nz);
+    addTri(out, ix, -halfH, iz, nx, 0, nz, ox, halfH, oz, nx, 0, nz, ix, halfH, iz, nx, 0, nz);
+  };
+  addEndCap(startAngle, -1);
+  addEndCap(endAngle, 1);
+
+  return uploadVbo(gl, out, 6);
+}
+
+/**
+ * Open cutaway cylindrical surface for 3D coaxial equipotential shells.
+ */
+export function buildOpenCylinderArcMesh(gl, radius, halfH, startAngle, endAngle, segments = 48) {
+  const out = [];
+  const span = endAngle - startAngle;
+  for (let i = 0; i < segments; i++) {
+    const a0 = startAngle + (span * i) / segments;
+    const a1 = startAngle + (span * (i + 1)) / segments;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const x0 = radius * c0, z0 = radius * s0;
+    const x1 = radius * c1, z1 = radius * s1;
+    addTri(out, x0, -halfH, z0, c0, 0, s0, x1, -halfH, z1, c1, 0, s1, x1, halfH, z1, c1, 0, s1);
+    addTri(out, x0, -halfH, z0, c0, 0, s0, x1, halfH, z1, c1, 0, s1, x0, halfH, z0, c0, 0, s0);
+  }
+  return uploadVbo(gl, out, 6);
+}
+
+/**
+ * Wireframe edge outline for the thick cutaway outer cylindrical shell.
+ */
+export function buildHollowCylinderArcOutlineMesh(gl, rInner, rOuter, halfH, startAngle, endAngle, segments = 48) {
+  const out = [];
+  const span = endAngle - startAngle;
+  for (let i = 0; i < segments; i++) {
+    const a0 = startAngle + (span * i) / segments;
+    const a1 = startAngle + (span * (i + 1)) / segments;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    for (const r of [rInner, rOuter]) {
+      for (const y of [-halfH, halfH]) {
+        out.push(r * c0, y, r * s0, r * c1, y, r * s1);
+      }
+    }
+  }
+  for (const angle of [startAngle, endAngle]) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const ix = rInner * c, iz = rInner * s;
+    const ox = rOuter * c, oz = rOuter * s;
+    out.push(ix, -halfH, iz, ix, halfH, iz);
+    out.push(ox, -halfH, oz, ox, halfH, oz);
+    out.push(ix, halfH, iz, ox, halfH, oz);
+    out.push(ix, -halfH, iz, ox, -halfH, oz);
   }
   return uploadVbo(gl, out, 3);
 }
