@@ -10,7 +10,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=8';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=23';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=24';
 import { HollowSphereProfile } from './hollowProfile.js?v=7';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
@@ -55,6 +55,7 @@ const toggleV = document.getElementById('toggle-v');
 const hudControls = document.getElementById('hud-controls');
 const controlsBarTitle = document.getElementById('controls-bar-title');
 const btnToggleControls = document.getElementById('btn-toggle-controls');
+const btnResetShape = document.getElementById('btn-reset-shape');
 const selectShape = document.getElementById('select-shape');
 const shapeDropdown = document.getElementById('shape-dropdown');
 const shapeDropdownBtn = document.getElementById('shape-dropdown-btn');
@@ -190,7 +191,7 @@ const readoutE = document.getElementById('readout-e');
 const readoutV = document.getElementById('readout-v');
 const readoutCarriers = document.getElementById('readout-carriers');
 
-function syncUiFromState() {
+function syncUiFromState(rendererExtra = null) {
   if (state.wireShape === WireShape.BAR_MAGNET) {
     state.showElectricField = false;
   }
@@ -609,6 +610,7 @@ function syncUiFromState() {
     isPaused: state.isPaused,
     vectorDensityScale: state.vectorDensityScale,
     fieldVolumeScale: state.fieldVolumeScale,
+    ...(rendererExtra || {}),
   });
 }
 
@@ -628,31 +630,62 @@ toggleV.addEventListener('change', () => {
   syncUiFromState();
 });
 
-function applyShapeSelection(nextShape) {
-  if (!optionMetaById.has(nextShape)) return;
-  state.wireShape = nextShape;
-  state.viewMode = nextShape === WireShape.HOLLOW_SPHERE ? '2D' : '3D';
+function applyShapeDefaults(targetShape, resetAll = false) {
+  if (!optionMetaById.has(targetShape)) return;
+  state.wireShape = targetShape;
+  state.viewMode = targetShape === WireShape.HOLLOW_SPHERE ? '2D' : '3D';
   state.concentricViewMode = state.viewMode;
-  if (state.wireShape === WireShape.POINT_CHARGE) {
+
+  if (resetAll) {
+    state.zoomFactor = 1.0;
+    state.isPaused = false;
+    state.hollowGraphExpanded = false;
+  }
+
+  if (targetShape === WireShape.POINT_CHARGE) {
     state.showElectricField = true;
     state.showMagneticField = true;
     state.showEquipotentials = true;
     state.chargeSpeed = 5.0;
-  } else if (state.wireShape === WireShape.FLAT_DISK) {
+    if (resetAll) {
+      state.chargePolarity = ChargePolarity.POSITIVE;
+    }
+  } else if (targetShape === WireShape.FLAT_DISK) {
     state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = true;
     state.showMagneticField = false;
     state.showEquipotentials = true;
-  } else if (state.wireShape === WireShape.TWO_CHARGES) {
+  } else if (targetShape === WireShape.TWO_CHARGES) {
     state.showElectricField = true;
     state.showMagneticField = true;
     state.showEquipotentials = true;
-  } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
+    if (resetAll) {
+      state.twoChargePair = TwoChargePair.DIPOLE;
+    }
+  } else if (targetShape === WireShape.HOLLOW_SPHERE) {
     state.showElectricField = true;
     state.showMagneticField = false;
     state.showEquipotentials = true;
+    if (resetAll) {
+      state.concentricSphereCount = 3;
+      state.concentricCharges = [2, -3, 1];
+    }
+  } else if (targetShape === WireShape.BAR_MAGNET) {
+    state.chargePolarity = ChargePolarity.POSITIVE;
+    state.showElectricField = false;
+    state.showMagneticField = true;
+    state.showEquipotentials = false;
+    if (resetAll) {
+      renderer.clearDroppedParticles();
+      state.magnetOrientation = MagnetOrientation.NORTH_UP;
+      state.testChargePolarity = ChargePolarity.POSITIVE;
+      state.dropVelocityDir = DropVelocityDir.PLUS_X;
+      state.dropSpeed = 3.0;
+      state.magnetEFieldDir = MagnetEFieldDir.DOWN_Y;
+      state.dropModeActive = true;
+    }
   } else {
-    if (state.wireShape === WireShape.STRAIGHT) {
+    if (resetAll || targetShape === WireShape.STRAIGHT) {
       state.currentAmps = 4.0;
     }
     state.chargePolarity = ChargePolarity.POSITIVE;
@@ -660,8 +693,18 @@ function applyShapeSelection(nextShape) {
     state.showMagneticField = true;
     state.showEquipotentials = false;
   }
-  syncUiFromState();
+  syncUiFromState(resetAll ? { resetView: true } : null);
 }
+
+function applyShapeSelection(nextShape) {
+  applyShapeDefaults(nextShape, false);
+}
+
+function resetCurrentShape() {
+  applyShapeDefaults(state.wireShape, true);
+}
+
+btnResetShape.addEventListener('click', resetCurrentShape);
 
 selectShape.addEventListener('change', () => applyShapeSelection(selectShape.value));
 

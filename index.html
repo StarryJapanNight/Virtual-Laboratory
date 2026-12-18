@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -124,15 +124,25 @@
     <aside id="hud-controls" class="hud-controls glass-card">
       <div class="hud-controls-bar">
         <span id="controls-bar-title" class="controls-bar-title">Options</span>
-        <button
-          id="btn-toggle-controls"
-          class="mini-btn collapse-panel-btn"
-          type="button"
-          aria-expanded="true"
-          aria-controls="hud-controls-body"
-        >
-          ▾ Minimize
-        </button>
+        <div class="hud-controls-actions">
+          <button
+            id="btn-reset-shape"
+            class="mini-btn collapse-panel-btn"
+            type="button"
+            title="Reset current shape to default values and view"
+          >
+            ↺ Reset
+          </button>
+          <button
+            id="btn-toggle-controls"
+            class="mini-btn collapse-panel-btn"
+            type="button"
+            aria-expanded="true"
+            aria-controls="hud-controls-body"
+          >
+            ▾ Minimize
+          </button>
+        </div>
       </div>
 
       <div id="hud-controls-body" class="hud-controls-body">
@@ -314,7 +324,7 @@
           <span class="control-label">⚡ Wire Current (I)</span>
           <div class="slider-actions">
             <span id="current-readout" class="mono gold">+4.0 A  ↑ +Y</span>
-            <button id="btn-zero" class="mini-btn" type="button" title="Reset wire current to 0 A">↺ Reset</button>
+            <button id="btn-zero" class="mini-btn" type="button" title="Set wire current to 0 A">↺ 0</button>
           </div>
         </div>
         <div class="current-slider-wrap">
@@ -352,6 +362,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=30"></script>
+  <script type="module" src="js/app.js?v=32"></script>
 </body>
 </html>

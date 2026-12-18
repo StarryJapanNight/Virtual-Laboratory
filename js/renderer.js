@@ -319,10 +319,11 @@ export class WireEmWebRenderer {
       nextMode = nextShape === WireShape.HOLLOW_SPHERE ? '2D' : '3D';
     }
 
-    if (partial.wireShape === WireShape.POINT_CHARGE && prevShape !== WireShape.POINT_CHARGE) {
+    const { resetView, ...stateUpdates } = partial;
+    if (resetView || partial.wireShape === WireShape.POINT_CHARGE && prevShape !== WireShape.POINT_CHARGE) {
       this.pointChargeY = 0;
     }
-    if (partial.wireShape && partial.wireShape !== WireShape.BAR_MAGNET) {
+    if (resetView || (partial.wireShape && partial.wireShape !== WireShape.BAR_MAGNET)) {
       this.droppedParticles.length = 0;
       this.hoverDropPoint = null;
     }
@@ -334,7 +335,7 @@ export class WireEmWebRenderer {
       this.freeCurvedCache();
       this.curvedCacheKey = '';
     }
-    if (nextShape !== prevShape || nextMode !== prevMode) {
+    if (resetView || nextShape !== prevShape || nextMode !== prevMode) {
       if (nextMode === '2D') {
         this.targetYawDeg = 0;
         this.targetPitchDeg = this.isXZCutoutShape(nextShape) ? 85 : 0;
@@ -342,8 +343,11 @@ export class WireEmWebRenderer {
         this.targetYawDeg = CameraPreset.ISOMETRIC.yawDeg;
         this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
       }
+      if (resetView) {
+        this.targetDistance = CameraPreset.ISOMETRIC.distance;
+      }
     }
-    Object.assign(this.state, partial, { viewMode: nextMode, concentricViewMode: nextMode });
+    Object.assign(this.state, stateUpdates, { viewMode: nextMode, concentricViewMode: nextMode });
     if (this.state.wireShape === WireShape.BAR_MAGNET) {
       this.state.showElectricField = false;
     }
