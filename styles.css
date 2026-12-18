@@ -600,6 +600,19 @@ h1 {
   border-color: rgba(148, 163, 184, 0.65);
 }
 
+.field-toggle.disabled {
+  opacity: 0.42;
+  filter: grayscale(1);
+  background: rgba(20, 29, 48, 0.55);
+  border-color: rgba(148, 163, 184, 0.14);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.field-toggle.disabled .dot {
+  background: var(--muted);
+}
+
 .toggle-label {
   display: flex;
   align-items: center;

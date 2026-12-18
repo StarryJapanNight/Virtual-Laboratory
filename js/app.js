@@ -190,14 +190,30 @@ const readoutE = document.getElementById('readout-e');
 const readoutV = document.getElementById('readout-v');
 const readoutCarriers = document.getElementById('readout-carriers');
 
+const STATIC_NO_B_SHAPES = new Set([
+  WireShape.FLAT_DISK,
+  WireShape.CAPACITOR,
+  WireShape.HOLLOW_SPHERE,
+  WireShape.TWO_CHARGES,
+]);
+
 function syncUiFromState(rendererExtra = null) {
-  if (state.wireShape === WireShape.BAR_MAGNET) {
+  const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
+  const isStaticNoB = STATIC_NO_B_SHAPES.has(state.wireShape);
+  if (isBarMagnet) {
     state.showElectricField = false;
+  }
+  if (isStaticNoB) {
+    state.showMagneticField = false;
   }
   toggleE.checked = state.showElectricField;
   toggleE.closest('.field-toggle').classList.toggle('active', state.showElectricField);
   toggleB.checked = state.showMagneticField;
-  toggleB.closest('.field-toggle').classList.toggle('active', state.showMagneticField);
+  toggleB.disabled = isStaticNoB;
+  const toggleBLabel = toggleB.closest('.field-toggle');
+  toggleBLabel.classList.toggle('active', state.showMagneticField);
+  toggleBLabel.classList.toggle('disabled', isStaticNoB);
+  toggleBLabel.title = isStaticNoB ? 'No magnetic field for static charges' : '';
   toggleV.checked = state.showEquipotentials;
   toggleV.closest('.field-toggle').classList.toggle('active', state.showEquipotentials);
   selectShape.value = state.wireShape;
@@ -244,13 +260,9 @@ function syncUiFromState(rendererExtra = null) {
 
   const isPointCharge = state.wireShape === WireShape.POINT_CHARGE;
   const isTwoCharges = state.wireShape === WireShape.TWO_CHARGES;
-  const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
   const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
   const isFlatDisk = state.wireShape === WireShape.FLAT_DISK;
   const isCapacitor = state.wireShape === WireShape.CAPACITOR;
-  if (isBarMagnet) {
-    state.showElectricField = false;
-  }
   const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
@@ -374,11 +386,6 @@ function syncUiFromState(rendererExtra = null) {
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
-  const isStaticNoB =
-    state.wireShape === WireShape.FLAT_DISK ||
-    state.wireShape === WireShape.CAPACITOR ||
-    state.wireShape === WireShape.HOLLOW_SPHERE ||
-    state.wireShape === WireShape.TWO_CHARGES;
   readoutB.classList.toggle('hidden', isStaticNoB);
 
   if (state.wireShape === WireShape.BAR_MAGNET) {
@@ -667,7 +674,7 @@ toggleE.addEventListener('change', () => {
 });
 
 toggleB.addEventListener('change', () => {
-  state.showMagneticField = toggleB.checked;
+  state.showMagneticField = STATIC_NO_B_SHAPES.has(state.wireShape) ? false : toggleB.checked;
   syncUiFromState();
 });
 
@@ -703,7 +710,7 @@ function applyShapeDefaults(targetShape, resetAll = false) {
     state.showEquipotentials = true;
   } else if (targetShape === WireShape.TWO_CHARGES) {
     state.showElectricField = true;
-    state.showMagneticField = true;
+    state.showMagneticField = false;
     state.showEquipotentials = true;
     if (resetAll) {
       state.twoChargePair = TwoChargePair.DIPOLE;
