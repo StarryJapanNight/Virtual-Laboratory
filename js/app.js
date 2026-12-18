@@ -8,8 +8,8 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=16';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=43';
-import { HollowSphereProfile } from './hollowProfile.js?v=20';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=44';
+import { HollowSphereProfile } from './hollowProfile.js?v=21';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=16';

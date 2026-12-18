@@ -1065,29 +1065,29 @@ export function buildMagneticBottleFieldData(volumeScale = 2.5) {
     bLines.push(axisLine);
   }
 
-  // Trace the symmetric magnetic flux containment envelope connecting the two mirror throats
-  const rThroat = R - BOTTLE_COIL_TUBE_RADIUS - 0.015;
-  const halfPts = [{ r: rThroat, y: H }];
-  let rx = rThroat;
-  let ry = H;
+  // Trace the symmetric magnetic flux containment surface from the wide waist (r=1.48, y=0) to mirror throats (y=±H)
+  const rWaist = 1.48;
+  const halfPts = [{ r: rWaist, y: 0 }];
+  let rx = rWaist;
+  let ry = 0;
   const surfStep = 0.065;
-  for (let s = 0; s < 75; s++) {
+  for (let s = 0; s < 90; s++) {
     const f1 = evalB(rx, ry, 0);
     if (f1.mag < 1e-6) break;
-    const bx1 = -f1.x / f1.mag;
-    const by1 = -f1.y / f1.mag;
+    const bx1 = f1.x / f1.mag;
+    const by1 = f1.y / f1.mag;
     const mx = rx + 0.5 * surfStep * bx1;
     const my = ry + 0.5 * surfStep * by1;
     const f2 = evalB(mx, my, 0);
     if (f2.mag < 1e-6) break;
-    const bx2 = -f2.x / f2.mag;
-    const by2 = -f2.y / f2.mag;
+    const bx2 = f2.x / f2.mag;
+    const by2 = f2.y / f2.mag;
     const nx = rx + surfStep * bx2;
     const ny = ry + surfStep * by2;
-    if (ny <= 0) {
-      const denom = ry - ny;
-      const frac = denom > 1e-6 ? ry / denom : 0.5;
-      halfPts.push({ r: rx + frac * (nx - rx), y: 0 });
+    if (ny >= H) {
+      const denom = ny - ry;
+      const frac = denom > 1e-6 ? (H - ry) / denom : 0.5;
+      halfPts.push({ r: rx + frac * (nx - rx), y: H });
       break;
     }
     rx = nx;
@@ -1095,10 +1095,10 @@ export function buildMagneticBottleFieldData(volumeScale = 2.5) {
     halfPts.push({ r: rx, y: ry });
   }
   const fullPts = [];
-  for (let i = 0; i < halfPts.length - 1; i++) {
+  for (let i = halfPts.length - 1; i >= 1; i--) {
     fullPts.push({ r: halfPts[i].r, y: -halfPts[i].y });
   }
-  for (let i = halfPts.length - 1; i >= 0; i--) {
+  for (let i = 0; i < halfPts.length; i++) {
     fullPts.push(halfPts[i]);
   }
   const bottleSurfaceSegs = [];
