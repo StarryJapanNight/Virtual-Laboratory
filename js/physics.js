@@ -21,12 +21,17 @@ export const WireShape = {
   BAR_MAGNET: 'BAR_MAGNET',
   HOLLOW_SPHERE: 'HOLLOW_SPHERE',
   FLAT_DISK: 'FLAT_DISK',
+  CAPACITOR: 'CAPACITOR',
   POINT_CHARGE: 'POINT_CHARGE',
   TWO_CHARGES: 'TWO_CHARGES',
 };
 
 export const FLAT_DISK_RADIUS = 2.175;
 export const FLAT_DISK_HALF_THICKNESS = 0.045;
+
+export const CAPACITOR_RADIUS = 1.95;
+export const CAPACITOR_HALF_GAP = 0.72;
+export const CAPACITOR_HALF_THICKNESS = 0.045;
 
 export const CONCENTRIC_SHELLS = [
   { rIn: 0.44, rOut: 0.60 },

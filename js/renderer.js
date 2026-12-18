@@ -3,6 +3,7 @@ import {
   BAR_MAGNET_HEIGHT,
   BAR_MAGNET_WIDTH,
   buildBarMagnetFieldData,
+  buildCapacitorFieldData,
   buildCurvedShapeFieldData,
   buildFlatDiskFieldData,
   buildTwoChargesFieldData,
@@ -11,7 +12,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=22';
+} from './fieldSolver.js?v=24';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -33,6 +34,9 @@ import {
 } from './meshes.js?v=8';
 import {
   CameraPreset,
+  CAPACITOR_HALF_GAP,
+  CAPACITOR_HALF_THICKNESS,
+  CAPACITOR_RADIUS,
   ChargePolarity,
   circlePoint,
   circleTangent,
@@ -52,7 +56,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=9';
+} from './physics.js?v=10';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -280,6 +284,18 @@ export class WireEmWebRenderer {
       false,
       0.008
     );
+    const capR = CAPACITOR_RADIUS;
+    const capH = CAPACITOR_HALF_THICKNESS;
+    this.capacitorPlate2DOutlineMesh = buildContourLineMeshXY(
+      gl,
+      [
+        { r0: 0, y0: capH, r1: capR, y1: capH },
+        { r0: 0, y0: -capH, r1: capR, y1: -capH },
+        { r0: capR, y0: -capH, r1: capR, y1: capH },
+      ],
+      false,
+      0.008
+    );
     this.sphereMesh = buildSphereMesh(gl);
     this.hiSphereMesh = buildSphereMesh(gl, 20, 32);
     this.floorGridMesh = buildFloorGrid(gl);
@@ -502,7 +518,11 @@ export class WireEmWebRenderer {
         if (showStreamtubes) this.drawPointChargeStreamtubes(!showArrowGrid);
         if (showArrowGrid) this.drawPointChargeArrows(true);
       }
-    } else if (s.wireShape === WireShape.TWO_CHARGES || s.wireShape === WireShape.FLAT_DISK) {
+    } else if (
+      s.wireShape === WireShape.TWO_CHARGES ||
+      s.wireShape === WireShape.FLAT_DISK ||
+      s.wireShape === WireShape.CAPACITOR
+    ) {
       if (s.showElectricField) {
         if (showStreamtubes) this.drawCurvedStreamtubes(false, !showArrowGrid);
         if (showArrowGrid) this.drawCurvedArrows(false, true);
@@ -629,6 +649,62 @@ export class WireEmWebRenderer {
     ) {
       return;
     }
+    if (this.state.wireShape === WireShape.CAPACITOR) {
+      const topSign = this.state.chargePolarity.sign;
+      const plates = [
+        { y: CAPACITOR_HALF_GAP, sign: topSign },
+        { y: -CAPACITOR_HALF_GAP, sign: -topSign },
+      ];
+      if (is2D) {
+        gl.disable(gl.CULL_FACE);
+        this.bindLitMesh(this.boxMesh);
+        for (const pl of plates) {
+          setTranslateScale(
+            this.modelMatrix,
+            0,
+            pl.y,
+            0.002,
+            CAPACITOR_RADIUS * 2,
+            CAPACITOR_HALF_THICKNESS * 2,
+            0.02
+          );
+          this.drawLitMesh(
+            this.boxMesh,
+            pl.sign > 0 ? 0.56 : 0.28,
+            0.36,
+            pl.sign > 0 ? 0.40 : 0.62,
+            0.58,
+            0.36
+          );
+        }
+        return;
+      }
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      this.bindLitMesh(this.cylinderMesh);
+      for (const pl of plates) {
+        setTranslateScale(
+          this.modelMatrix,
+          0,
+          pl.y,
+          0,
+          CAPACITOR_RADIUS,
+          CAPACITOR_HALF_THICKNESS * 2,
+          CAPACITOR_RADIUS
+        );
+        this.drawLitMesh(
+          this.cylinderMesh,
+          pl.sign > 0 ? 0.88 : 0.30,
+          0.38,
+          pl.sign > 0 ? 0.44 : 0.90,
+          0.26,
+          0.24
+        );
+      }
+      gl.cullFace(gl.BACK);
+      gl.disable(gl.CULL_FACE);
+      return;
+    }
     if (this.state.wireShape === WireShape.FLAT_DISK) {
       const sign = this.state.chargePolarity.sign;
       if (is2D) {
@@ -747,6 +823,47 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET
     ) {
+      return;
+    }
+    if (this.state.wireShape === WireShape.CAPACITOR) {
+      const topSign = this.state.chargePolarity.sign;
+      const plates = [
+        { y: CAPACITOR_HALF_GAP, col: topSign > 0 ? [0.98, 0.46, 0.48] : [0.44, 0.68, 1.0] },
+        { y: -CAPACITOR_HALF_GAP, col: -topSign > 0 ? [0.98, 0.46, 0.48] : [0.44, 0.68, 1.0] },
+      ];
+      if (is2D) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.capacitorPlate2DOutlineMesh.vbo);
+        gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
+        gl.lineWidth(2.0);
+        for (const pl of plates) {
+          setTranslateScale(this.modelMatrix, 0, pl.y, 0, 1, 1, 1);
+          multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
+          gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
+          gl.uniform4f(this.lineShader.uColor, pl.col[0], pl.col[1], pl.col[2], 0.86);
+          gl.drawArrays(gl.LINES, 0, this.capacitorPlate2DOutlineMesh.vertexCount);
+        }
+        return;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.unitCircleLineMesh.vbo);
+      gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
+      gl.lineWidth(1.5);
+      for (const pl of plates) {
+        gl.uniform4f(this.lineShader.uColor, pl.col[0], pl.col[1], pl.col[2], 0.58);
+        for (const dy of [-CAPACITOR_HALF_THICKNESS, CAPACITOR_HALF_THICKNESS]) {
+          setRotateXMinus90Scale(
+            this.modelMatrix,
+            0,
+            pl.y + dy,
+            0,
+            CAPACITOR_RADIUS,
+            CAPACITOR_RADIUS,
+            1
+          );
+          multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
+          gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
+          gl.drawArrays(gl.LINES, 0, this.unitCircleLineMesh.vertexCount);
+        }
+      }
       return;
     }
     if (this.state.wireShape === WireShape.FLAT_DISK) {
@@ -907,6 +1024,39 @@ export class WireEmWebRenderer {
     if (s.wireShape === WireShape.BAR_MAGNET) {
       for (const p of this.droppedParticles) {
         charges.push({ x: p.x, y: p.y, z: p.z, radius: 0.145, sign: p.sign });
+      }
+      return charges;
+    }
+
+    if (s.wireShape === WireShape.CAPACITOR) {
+      const topSign = s.chargePolarity.sign;
+      const topY = CAPACITOR_HALF_GAP - CAPACITOR_HALF_THICKNESS - 0.03;
+      const botY = -(CAPACITOR_HALF_GAP - CAPACITOR_HALF_THICKNESS - 0.03);
+      if (is2D) {
+        const countX = 11;
+        const spanX = CAPACITOR_RADIUS - 0.16;
+        for (let i = 0; i < countX; i++) {
+          const x = -spanX + (2 * spanX * i) / (countX - 1);
+          charges.push({ x, y: topY - 0.012, z: 0.025, radius: 0.045, sign: topSign });
+          charges.push({ x, y: botY + 0.012, z: 0.025, radius: 0.045, sign: -topSign });
+        }
+        return charges;
+      }
+      const rings = [
+        { r: 0, n: 1 },
+        { r: 0.25 * CAPACITOR_RADIUS, n: 6 },
+        { r: 0.50 * CAPACITOR_RADIUS, n: 12 },
+        { r: 0.72 * CAPACITOR_RADIUS, n: 18 },
+        { r: 0.92 * CAPACITOR_RADIUS, n: 24 },
+      ];
+      for (const ring of rings) {
+        for (let ai = 0; ai < ring.n; ai++) {
+          const th = (TWO_PI * ai) / ring.n;
+          const x = ring.r * Math.cos(th);
+          const z = ring.r * Math.sin(th);
+          charges.push({ x, y: topY, z, radius: 0.04, sign: topSign });
+          charges.push({ x, y: botY, z, radius: 0.04, sign: -topSign });
+        }
       }
       return charges;
     }
@@ -1090,7 +1240,8 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET ||
       this.state.wireShape === WireShape.HOLLOW_SPHERE ||
-      this.state.wireShape === WireShape.FLAT_DISK;
+      this.state.wireShape === WireShape.FLAT_DISK ||
+      this.state.wireShape === WireShape.CAPACITOR;
     const alpha = isDiscrete ? 0.36 : 0.42;
 
     // buildSphereMesh has inward winding; culling FRONT draws only the front outer semi-transparent shell
@@ -1459,6 +1610,7 @@ export class WireEmWebRenderer {
     const isTwoCharges = s.wireShape === WireShape.TWO_CHARGES;
     const isBarMagnet = s.wireShape === WireShape.BAR_MAGNET;
     const isFlatDisk = s.wireShape === WireShape.FLAT_DISK;
+    const isCapacitor = s.wireShape === WireShape.CAPACITOR;
     const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
     const volKey = vol.toFixed(1);
     const iMag = isBarMagnet ? 1.0 : Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
@@ -1467,7 +1619,7 @@ export class WireEmWebRenderer {
       ? `${s.wireShape}|${s.twoChargePair.id}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
       : isBarMagnet
         ? `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
-        : isFlatDisk
+        : isFlatDisk || isCapacitor
           ? `${s.wireShape}|${volKey}`
           : `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${iBucket}|${volKey}`;
     if (this.curvedCacheKey === key && this.curvedCache) return;
@@ -1482,12 +1634,14 @@ export class WireEmWebRenderer {
         ? buildBarMagnetFieldData(s.vectorDensityScale, vol)
         : isFlatDisk
           ? buildFlatDiskFieldData(vol)
-          : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag, vol);
+          : isCapacitor
+            ? buildCapacitorFieldData(vol)
+            : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag, vol);
     if (!data) return;
 
     let wireTubeMesh = null;
     let wireMeshCage = null;
-    if (!isTwoCharges && !isBarMagnet && !isFlatDisk && data.pathInfo) {
+    if (!isTwoCharges && !isBarMagnet && !isFlatDisk && !isCapacitor && data.pathInfo) {
       const { points, closed, wireRadius } = data.pathInfo;
       const radialSegs = s.wireShape === WireShape.TOROID ? 10 : 14;
       const ringStep = s.wireShape === WireShape.TOROID ? 5 : s.wireShape === WireShape.COIL ? 4 : 2;

@@ -9,12 +9,12 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=9';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=26';
+} from './physics.js?v=10';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=28';
 import { HollowSphereProfile } from './hollowProfile.js?v=7';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js?v=9';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=10';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
@@ -248,15 +248,16 @@ function syncUiFromState(rendererExtra = null) {
   const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
   const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
   const isFlatDisk = state.wireShape === WireShape.FLAT_DISK;
+  const isCapacitor = state.wireShape === WireShape.CAPACITOR;
   if (isBarMagnet) {
     state.showElectricField = false;
   }
-  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk;
+  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
   });
   toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
-  singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk);
+  singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk && !isCapacitor);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
   barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
@@ -334,9 +335,11 @@ function syncUiFromState(rendererExtra = null) {
     ? `Single Charge (${driftArrow})`
     : isFlatDisk
       ? 'Disk Charge'
-      : isHollowSphere
-        ? 'Shell Charge (Q)'
-        : `Flowing Charges (${driftArrow})`;
+      : isCapacitor
+        ? 'Top Plate'
+        : isHollowSphere
+          ? 'Shell Charge (Q)'
+          : `Flowing Charges (${driftArrow})`;
 
   const speedDir = state.chargeSpeed > 0.05 ? '↑ +Y' : state.chargeSpeed < -0.05 ? '↓ -Y' : 'At Rest';
   const speedPrefix = state.chargeSpeed >= 0 ? '+' : '';
@@ -393,6 +396,23 @@ function syncUiFromState(rendererExtra = null) {
       state.chargePolarity.id === 'POSITIVE'
         ? 'Red (+) surface charges create symmetric E pointing away from top and bottom faces.'
         : 'Blue (−) surface charges create symmetric E pointing into top and bottom faces.'
+    );
+  } else if (state.wireShape === WireShape.CAPACITOR) {
+    const isPosTop = state.chargePolarity.id === 'POSITIVE';
+    const eDir = isPosTop ? 'downward ↓ −Y' : 'upward ↑ +Y';
+    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(electrostatic parallel-plate capacitor, v = 0)', 'B = 0  (parallel-plate capacitor)');
+    renderFormulaLine(
+      readoutE,
+      'E = \\dfrac{\\sigma}{\\varepsilon_0} = \\dfrac{\\Delta V}{d}',
+      `(${eDir}; uniform between plates)`,
+      `E = σ/ε₀ = ΔV/d  (${eDir})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
+      isPosTop
+        ? 'Top (+) and bottom (−) inner charges attract; E flows downward with edge fringing.'
+        : 'Top (−) and bottom (+) inner charges attract; E flows upward with edge fringing.'
     );
   } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
     const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);
@@ -563,6 +583,13 @@ function syncUiFromState(rendererExtra = null) {
         '(equipotential contours wrap flat disk)',
         'V_y = (σ / 2ε₀)(√(y²+R²) − |y|)'
       );
+    } else if (state.wireShape === WireShape.CAPACITOR) {
+      renderFormulaLine(
+        readoutV,
+        'V(y) = E\\,y',
+        '(+V red plate, V = 0 midplane, −V blue plate)',
+        'V(y) = E·y  (+V red, V=0 midplane, −V blue)'
+      );
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
       renderFormulaLine(
         readoutV,
@@ -650,7 +677,7 @@ function applyShapeDefaults(targetShape, resetAll = false) {
     if (resetAll) {
       state.chargePolarity = ChargePolarity.POSITIVE;
     }
-  } else if (targetShape === WireShape.FLAT_DISK) {
+  } else if (targetShape === WireShape.FLAT_DISK || targetShape === WireShape.CAPACITOR) {
     state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = true;
     state.showMagneticField = false;

@@ -1,4 +1,12 @@
-import { FLAT_DISK_HALF_THICKNESS, FLAT_DISK_RADIUS, TWO_PI, WireShape } from './physics.js?v=9';
+import {
+  CAPACITOR_HALF_GAP,
+  CAPACITOR_HALF_THICKNESS,
+  CAPACITOR_RADIUS,
+  FLAT_DISK_HALF_THICKNESS,
+  FLAT_DISK_RADIUS,
+  TWO_PI,
+  WireShape,
+} from './physics.js?v=10';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1063,6 +1071,151 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
       vIsoshells.push({ magNorm: 0.35 + 0.65 * (idx / (levels.length - 1)), contourSegs });
     }
   });
+
+  return { bLines: [], eLines, bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells };
+}
+
+export function buildCapacitorFieldData(volumeScale = 2.5) {
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
+  const R = CAPACITOR_RADIUS;
+  const halfGap = CAPACITOR_HALF_GAP;
+  const halfT = CAPACITOR_HALF_THICKNESS;
+  const rings = 16;
+  const ringAz = 28;
+  const diskSamples = [];
+  let sumWeight = 0;
+  for (let ri = 0; ri < rings; ri++) {
+    sumWeight += (ri + 0.5) / rings;
+  }
+  for (let ri = 0; ri < rings; ri++) {
+    const r = (R * (ri + 0.5)) / rings;
+    const w = ((ri + 0.5) / rings / sumWeight) / ringAz;
+    for (let ai = 0; ai < ringAz; ai++) {
+      const th = (TWO_PI * ai) / ringAz;
+      diskSamples.push({ x: r * Math.cos(th), z: -r * Math.sin(th), w });
+    }
+  }
+
+  const softSq = 0.025;
+  const scaleV = 12.0;
+  const smoothstepDisk = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const evalDiskVRaw = (x, dy, z) => {
+    let v = 0;
+    for (let i = 0; i < diskSamples.length; i++) {
+      const p = diskSamples[i];
+      const rx = x - p.x;
+      const rz = z - p.z;
+      v += p.w / Math.sqrt(rx * rx + dy * dy + rz * rz + softSq);
+    }
+    return v;
+  };
+  const evalV = (x, y, z) => {
+    const rho = Math.hypot(x, z);
+    const scale = rho < 1e-8 ? 0.12 : 0.12 + 0.88 * smoothstepDisk(0.75 * R, 1.15 * R, rho);
+    const sx = rho < 1e-8 ? 0 : x * scale;
+    const sz = rho < 1e-8 ? 0 : z * scale;
+    return scaleV * (evalDiskVRaw(sx, y - halfGap, sz) - evalDiskVRaw(sx, y + halfGap, sz));
+  };
+  const evalE = (x, y, z) => {
+    const h = 0.015;
+    const ex = -(evalV(x + h, y, z) - evalV(x - h, y, z)) / (2 * h);
+    const ey = -(evalV(x, y + h, z) - evalV(x, y - h, z)) / (2 * h);
+    const ez = -(evalV(x, y, z + h) - evalV(x, y, z - h)) / (2 * h);
+    return { x: ex, y: ey, z: ez, mag: Math.hypot(ex, ey, ez) };
+  };
+
+  const insidePlates = (x, y, z) =>
+    Math.hypot(x, z) < R + 0.08 &&
+    (Math.abs(y - halfGap) < halfT + 0.036 || Math.abs(y + halfGap) < halfT + 0.036);
+
+  const eLines = [];
+  const eAz = 12;
+  const maxSteps = 90;
+  const maxR = Math.max(3.8, R * 2.0) + 1.2 * vol;
+  const maxY = Math.max(3.2, R * 1.65) + 1.0 * vol;
+
+  // Central axis line cleanly downward from top (+) plate to bottom (-) plate
+  const centerPts = integrateStreamline(
+    { x: 0, y: halfGap - halfT - 0.03, z: 0 },
+    evalE,
+    0.075,
+    maxSteps,
+    maxR,
+    maxY,
+    [],
+    0,
+    false,
+    insidePlates
+  );
+  if (centerPts.length >= 4) {
+    eLines.push({ pts: centerPts, closed: false, totalLen: annotateArcLengths(centerPts), inPlane2D: true });
+  }
+
+  // Interior gap field lines (nearly uniform perpendicular inside, gentle fringe near rim)
+  const gapRadii = [0.24 * R, 0.48 * R, 0.72 * R, 0.93 * R];
+  for (const rs of gapRadii) {
+    for (let ai = 0; ai < eAz; ai++) {
+      const phi = (TWO_PI * ai) / eAz;
+      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
+      const seed = {
+        x: rs * Math.cos(phi),
+        y: halfGap - halfT - 0.03,
+        z: -rs * Math.sin(phi),
+      };
+      const pts = integrateStreamline(seed, evalE, 0.075, maxSteps, maxR, maxY, [], 0, false, insidePlates);
+      if (pts.length >= 4) {
+        eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+      }
+    }
+  }
+
+  // Outer rim edge fringing arcs curving around sides from top (+) to bottom (-) plate
+  const rimSeeds = [
+    { r: R + 0.09, y: halfGap },
+    { r: R - 0.02, y: halfGap + halfT + 0.042 },
+  ];
+  for (const rs of rimSeeds) {
+    for (let ai = 0; ai < eAz; ai++) {
+      const phi = (TWO_PI * ai) / eAz;
+      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
+      const seed = { x: rs.r * Math.cos(phi), y: rs.y, z: -rs.r * Math.sin(phi) };
+      const pts = integrateStreamline(seed, evalE, 0.08, maxSteps, maxR, maxY, [], 0, false, insidePlates);
+      if (pts.length >= 4) {
+        eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+      }
+    }
+  }
+
+  normalizeFieldLines(eLines);
+
+  const nr = 44;
+  const ny = 52;
+  const rMax = Math.max(3.8, R * 2.0);
+  const yMax = Math.max(3.0, R * 1.55);
+  const rVals = Array.from({ length: nr }, (_, i) => (rMax * i) / (nr - 1));
+  const yVals = Array.from({ length: ny }, (_, j) => -yMax + (2 * yMax * j) / (ny - 1));
+  const vGrid = new Float32Array(nr * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nr; i++) {
+      vGrid[j * nr + i] = evalV(rVals[i], yVals[j], 0);
+    }
+  }
+  const vMax = Math.max(0.5, evalV(0, halfGap - halfT - 0.02, 0));
+  const vIsoshells = [];
+  const levels = [-0.66, -0.33, 0, 0.33, 0.66];
+  for (const frac of levels) {
+    const contourSegs = extractContourSegments(vGrid, rVals, yVals, vMax * frac);
+    if (contourSegs.length > 0) {
+      vIsoshells.push({
+        magNorm: Math.max(0.25, Math.abs(frac)),
+        signedNorm: frac,
+        contourSegs,
+      });
+    }
+  }
 
   return { bLines: [], eLines, bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells };
 }

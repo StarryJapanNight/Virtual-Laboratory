@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js?v=9';
+import { WireShape } from './physics.js?v=10';
 
 export const SHAPE_OPTIONS = [
   {
@@ -102,6 +102,21 @@ export const SHAPE_OPTIONS = [
         <circle cx="13" cy="13" r="1.15" fill="#fff"/>
         <circle cx="19" cy="13" r="1.15" fill="#fff"/>
         <circle cx="25" cy="13" r="1.15" fill="#fff"/>
+      </svg>
+    `,
+  },
+  {
+    id: WireShape.CAPACITOR,
+    label: 'Capacitor',
+    hint: 'Parallel plates · uniform E inside',
+    svg: `
+      <svg viewBox="0 0 38 26" aria-hidden="true">
+        <line x1="13" y1="8.5" x2="13" y2="17.5" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <line x1="19" y1="8.5" x2="19" y2="17.5" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <line x1="25" y1="8.5" x2="25" y2="17.5" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M30 7 C35 9 35 17 30 19 M8 7 C3 9 3 17 8 19" fill="none" stroke="#4ade80" stroke-width="1.1" stroke-linecap="round"/>
+        <rect x="7" y="4.5" width="24" height="3.2" rx="1.2" fill="rgba(245,56,61,0.7)" stroke="#fca5a5" stroke-width="1"/>
+        <rect x="7" y="18.3" width="24" height="3.2" rx="1.2" fill="rgba(66,112,250,0.7)" stroke="#93c5fd" stroke-width="1"/>
       </svg>
     `,
   },
