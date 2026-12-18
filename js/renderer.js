@@ -284,7 +284,7 @@ export class WireEmWebRenderer {
           this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
         }
       }
-    } else if (prevShape === WireShape.HOLLOW_SPHERE && Math.abs(this.yawDeg) < 2 && Math.abs(this.pitchDeg) < 2) {
+    } else if (nextShape !== prevShape) {
       this.targetYawDeg = CameraPreset.ISOMETRIC.yawDeg;
       this.targetPitchDeg = CameraPreset.ISOMETRIC.pitchDeg;
     }

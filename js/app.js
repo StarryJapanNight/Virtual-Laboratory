@@ -1,5 +1,4 @@
 import {
-  CameraPreset,
   ChargePolarity,
   computeShellSurfaceCharges,
   DropVelocityDir,
@@ -11,7 +10,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=16';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=17';
 import { HollowSphereProfile } from './hollowProfile.js?v=4';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
@@ -79,7 +78,6 @@ const magnetEFieldPills = document.getElementById('magnet-efield-pills');
 const magnetEFieldHint = document.getElementById('magnet-efield-hint');
 const currentSliderBlock = document.getElementById('current-slider-block');
 const speedSliderBlock = document.getElementById('speed-slider-block');
-const densitySliderBlock = document.getElementById('density-slider-block');
 const rhrCard = document.getElementById('rhr-card');
 const rhrAxes = new RightHandRuleAxes(
   document.getElementById('rhr-svg'),
@@ -99,14 +97,12 @@ const btnToggleInfo = document.getElementById('btn-toggle-info');
 const carrierLabel = document.getElementById('carrier-label');
 const currentReadout = document.getElementById('current-readout');
 const speedReadout = document.getElementById('speed-readout');
-const densityReadout = document.getElementById('density-readout');
 const zoomReadout = document.getElementById('zoom-readout');
 const sliderCurrent = document.getElementById('slider-current');
 const sliderSpeed = document.getElementById('slider-speed');
 const currentTicks = document.getElementById('current-ticks');
 const currentNotches = document.getElementById('current-notches');
 const speedNotches = document.getElementById('speed-notches');
-const sliderDensity = document.getElementById('slider-density');
 
 for (let v = -10; v <= 10; v++) {
   const opt = document.createElement('option');
@@ -262,7 +258,6 @@ function syncUiFromState() {
   canvas.classList.toggle('drop-cursor', isBarMagnet && state.dropModeActive);
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
-  densitySliderBlock.classList.toggle('hidden', isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
   hollowProfileCard.classList.toggle('hidden', !isHollowSphere);
   if (isPointCharge) {
@@ -349,10 +344,6 @@ function syncUiFromState() {
   const signPrefix = state.currentAmps >= 0 ? '+' : '';
   currentReadout.textContent = `${signPrefix}${state.currentAmps.toFixed(1)} A  ${currentDir}`;
   sliderCurrent.value = String(state.currentAmps);
-
-  const shellCount = Math.max(2, Math.min(7, Math.round(3 * state.vectorDensityScale)));
-  densityReadout.textContent = `${state.vectorDensityScale.toFixed(1)}× · ${shellCount} layers`;
-  sliderDensity.value = String(state.vectorDensityScale);
 
   zoomReadout.textContent = `${state.zoomFactor.toFixed(1)}×`;
   sliderZoom.value = String(state.zoomFactor);
@@ -689,16 +680,6 @@ btnToggleInfo.addEventListener('click', () => {
   syncUiFromState();
 });
 
-document.querySelectorAll('.preset-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const preset = CameraPreset[btn.dataset.preset];
-    if (preset) {
-      state.zoomFactor = renderer.animateToPreset(preset);
-      syncUiFromState();
-    }
-  });
-});
-
 document.querySelectorAll('.polarity-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const nextPolarity = ChargePolarity[btn.dataset.polarity];
@@ -852,11 +833,6 @@ document.getElementById('btn-speed-flip').addEventListener('click', () => {
 
 document.getElementById('btn-speed-zero').addEventListener('click', () => {
   state.chargeSpeed = 0;
-  syncUiFromState();
-});
-
-sliderDensity.addEventListener('input', () => {
-  state.vectorDensityScale = Math.round(parseFloat(sliderDensity.value) * 10) / 10;
   syncUiFromState();
 });
 

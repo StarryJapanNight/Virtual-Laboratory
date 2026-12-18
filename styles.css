@@ -394,7 +394,7 @@ h1 {
 /* 3D Right-Hand Rule Axes (Single Charge only) */
 .rhr-card {
   position: absolute;
-  top: 164px;
+  top: 128px;
   left: 12px;
   width: 196px;
   padding: 9px 11px 8px;
