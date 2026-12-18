@@ -157,7 +157,7 @@ export class WireEmWebRenderer {
       concentricCharges: [2, -3, 1],
       viewMode: '3D',
       concentricViewMode: '2D',
-      wireShape: WireShape.STRAIGHT,
+      wireShape: WireShape.MAGNETIC_BOTTLE,
       visualizationMode: VisualizationMode.COMBINED,
       showElectricField: false,
       showMagneticField: true,

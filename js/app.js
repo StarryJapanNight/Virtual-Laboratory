@@ -9,7 +9,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=18';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=50';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=51';
 import { HollowSphereProfile } from './hollowProfile.js?v=23';
 import { RightHandRuleAxes } from './rhrAxes.js?v=3';
 import { renderFormulaLine, renderMathEl, renderStaticMathElements } from './mathRender.js';
@@ -39,7 +39,7 @@ const state = {
   hollowGraphExpanded: false,
   controlsMinimized: false,
   infoMinimized: false,
-  wireShape: WireShape.STRAIGHT,
+  wireShape: WireShape.MAGNETIC_BOTTLE,
   visualizationMode: VisualizationMode.COMBINED,
   showElectricField: false,
   showMagneticField: true,
