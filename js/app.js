@@ -2,8 +2,6 @@ import {
   ChargePolarity,
   computeShellSurfaceCharges,
   DropVelocityDir,
-  electricFieldVoltsPerMeter,
-  magneticFieldMicroTesla,
   MagnetEFieldDir,
   MagnetOrientation,
   TwoChargePair,
@@ -507,7 +505,6 @@ function syncUiFromState(rendererExtra = null) {
           : 'Two blue (−) charges produce inward converging electric field.'
     );
   } else if (state.wireShape === WireShape.POINT_CHARGE) {
-    const eAt5Cm = (8.98755e9 * 1e-9) / (0.05 * 0.05); // 1 nC at 5 cm
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'radially outward' : 'radially inward';
     const isMoving = Math.abs(state.chargeSpeed) > 0.05;
     const qvSign = state.chargePolarity.sign * Math.sign(state.chargeSpeed);
@@ -524,9 +521,9 @@ function syncUiFromState(rendererExtra = null) {
     }
     renderFormulaLine(
       readoutE,
-      `E = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{|q|}{r^2} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
+      'E = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{|q|}{r^2}',
       `(${eDir})`,
-      `E = |q| / (4πε₀ r²) = ${Math.round(eAt5Cm)} V/m  (${eDir})`
+      `E = |q| / (4πε₀ r²)  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -536,20 +533,18 @@ function syncUiFromState(rendererExtra = null) {
         : 'Moving blue (−) sphere produces reversed B and inward E.'
     );
   } else if (state.wireShape === WireShape.STRAIGHT) {
-    const bAt5Cm = magneticFieldMicroTesla(state.currentAmps, 0.05);
-    const eAt5Cm = electricFieldVoltsPerMeter(2.5, 0.05);
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'outward' : 'inward';
     renderFormulaLine(
       readoutB,
-      `B = \\dfrac{\\mu_0 |I|}{2\\pi r} = ${bAt5Cm.toFixed(1)}\\ \\mu\\text{T}`,
+      'B = \\dfrac{\\mu_0 |I|}{2\\pi r}',
       '(Right-Hand Rule)',
-      `B = μ₀|I| / (2πr) = ${bAt5Cm.toFixed(1)} μT  (Right-Hand Rule)`
+      'B = μ₀|I| / (2πr)  (Right-Hand Rule)'
     );
     renderFormulaLine(
       readoutE,
-      `E_r = \\dfrac{|\\lambda|}{2\\pi\\varepsilon_0 r} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
+      'E_r = \\dfrac{|\\lambda|}{2\\pi\\varepsilon_0 r}',
       `(${eDir})`,
-      `E_r = |λ| / (2πε₀r) = ${Math.round(eAt5Cm)} V/m  (${eDir})`
+      `E_r = |λ| / (2πε₀r)  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -559,13 +554,12 @@ function syncUiFromState(rendererExtra = null) {
         : 'Blue (−) spheres flow opposite conventional current I.'
     );
   } else if (state.wireShape === WireShape.LOOP) {
-    const bCenter = (4 * Math.PI * 1e-7 * Math.abs(state.currentAmps) / (2 * 0.1)) * 1e6;
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
     renderFormulaLine(
       readoutB,
-      `B_{\\text{center}} = \\dfrac{\\mu_0 |I|}{2R} = ${bCenter.toFixed(1)}\\ \\mu\\text{T}`,
+      'B_{\\text{center}} = \\dfrac{\\mu_0 |I|}{2R}',
       `(${bAxisDir})`,
-      `B_center = μ₀|I| / (2R) = ${bCenter.toFixed(1)} μT  (${bAxisDir})`
+      `B_center = μ₀|I| / (2R)  (${bAxisDir})`
     );
     renderFormulaLine(
       readoutE,
@@ -581,13 +575,12 @@ function syncUiFromState(rendererExtra = null) {
         : 'Blue (−) spheres flow opposite conventional current I.'
     );
   } else if (state.wireShape === WireShape.TOROID) {
-    const bCore = (4 * Math.PI * 1e-7 * 32 * Math.abs(state.currentAmps) / (2 * Math.PI * 0.1)) * 1e6;
     const bDir = state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : '0';
     renderFormulaLine(
       readoutB,
-      `B_{\\text{core}} = \\dfrac{\\mu_0 N |I|}{2\\pi R} = ${bCore.toFixed(1)}\\ \\mu\\text{T}`,
+      'B_{\\text{core}} = \\dfrac{\\mu_0 N |I|}{2\\pi R}',
       `(${bDir})`,
-      `B_core = μ₀N|I| / (2πR) = ${bCore.toFixed(1)} μT  (${bDir})`
+      `B_core = μ₀N|I| / (2πR)  (${bDir})`
     );
     renderFormulaLine(
       readoutE,
@@ -603,13 +596,12 @@ function syncUiFromState(rendererExtra = null) {
         : 'Blue (−) spheres flow opposite conventional current I.'
     );
   } else {
-    const bCore = (4 * Math.PI * 1e-7 * (10 / 0.2) * Math.abs(state.currentAmps)) * 1e6;
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
     renderFormulaLine(
       readoutB,
-      `B_{\\text{core}} \\approx \\mu_0 n |I| = ${bCore.toFixed(1)}\\ \\mu\\text{T}`,
+      'B_{\\text{core}} \\approx \\mu_0 n |I|',
       `(${bAxisDir})`,
-      `B_core ≈ μ₀n|I| = ${bCore.toFixed(1)} μT  (${bAxisDir})`
+      `B_core ≈ μ₀n|I|  (${bAxisDir})`
     );
     renderFormulaLine(
       readoutE,
