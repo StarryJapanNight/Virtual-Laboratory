@@ -475,6 +475,11 @@ h1 {
   transition: width 0.18s ease;
 }
 
+.hollow-profile-card .rhr-legend {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
 .hollow-header-right {
   display: inline-flex;
   align-items: center;

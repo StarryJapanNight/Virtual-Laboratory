@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
             <button id="btn-pause" class="icon-btn" type="button" title="Pause / Resume flow" aria-label="Pause flow">
               <span id="pause-icon">❚❚</span>
             </button>
-            <button id="btn-info" class="icon-btn" type="button" title="Physics readout" aria-label="Physics readout">
+            <button id="btn-info" class="icon-btn active" type="button" title="Physics readout" aria-label="Physics readout">
               i
             </button>
           </div>
@@ -64,7 +64,7 @@
 
     <!-- Bottom-Left HUD Stack (desktop formulas panel + RHR / Concentric profile) -->
     <div class="hud-bottom-left">
-      <div id="physics-info-card" class="glass-card info-card hidden">
+      <div id="physics-info-card" class="glass-card info-card">
         <div class="info-card-bar">
           <div class="info-title">Field Readout at <span data-tex="r = 5.0\ \text{cm}">r = 5.0 cm</span></div>
           <button
@@ -80,7 +80,7 @@
         <div id="physics-info-body" class="info-card-body">
           <div id="readout-b" class="mono cyan">B = μ₀|I| / (2πr) = 20.0 μT  (Right-Hand Rule)</div>
           <div id="readout-e" class="mono green">E_r = |λ| / (2πε₀r) = 899 V/m  (outward)</div>
-          <div id="readout-v" class="mono amber hidden">V = k_e q / r  (Equipotential surfaces)</div>
+          <div id="readout-v" class="mono amber hidden">V = q / (4πε₀ r)  (Equipotential surfaces)</div>
           <div id="readout-carriers" class="info-note">Red (+) spheres flow with conventional current I.</div>
         </div>
       </div>
@@ -118,8 +118,8 @@
       </div>
       <svg id="hollow-profile-svg" viewBox="0 0 196 150" role="img" aria-label="Radial profiles of E and V inside and outside concentric spheres"></svg>
       <div class="rhr-legend">
-        <span class="rhr-tag hollow-e"><b>E</b> <span data-tex="Q_{\text{enc}} / r^2">Q_enc / r²</span></span>
-        <span class="rhr-tag hollow-v"><b>V</b> <span data-tex="\sum \frac{k_e q_i}{\max(r, R_i)}">Σ q_i / max(r,R_i)</span></span>
+        <span class="rhr-tag hollow-e"><b>E</b> <span data-tex="\frac{Q_{\text{enc}}}{4\pi\varepsilon_0 r^2}">Q_enc / 4πε₀r²</span></span>
+        <span class="rhr-tag hollow-v"><b>V</b> <span data-tex="\frac{1}{4\pi\varepsilon_0}\sum \frac{q_i}{\max(r, R_i)}">Σ q_i / 4πε₀ max(r,R_i)</span></span>
       </div>
     </section>
 
@@ -355,6 +355,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=19"></script>
+  <script type="module" src="js/app.js?v=20"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import {
   WireShape,
 } from './physics.js';
 import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=17';
-import { HollowSphereProfile } from './hollowProfile.js?v=4';
+import { HollowSphereProfile } from './hollowProfile.js?v=5';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js';
@@ -384,9 +384,9 @@ function syncUiFromState() {
     renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(static concentric spheres, v = 0)', 'B = 0  (static concentric spheres, v = 0)');
     renderFormulaLine(
       readoutE,
-      'E = k_e \\dfrac{Q_{\\text{enc}}(r)}{r^2}',
+      'E = \\dfrac{1}{4\\pi\\varepsilon_0} \\dfrac{Q_{\\text{enc}}(r)}{r^2}',
       `(r < R₁: 0 · regions: ${encLabels.join(' → ')})`,
-      `E = k_e Q_enc(r)/r²  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`
+      `E = Q_enc(r) / (4πε₀ r²)  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -398,9 +398,9 @@ function syncUiFromState() {
     renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(two static charges, v = 0)', 'B = 0  (two static charges, v = 0)');
     renderFormulaLine(
       readoutE,
-      '\\mathbf{E} = \\sum k_e \\dfrac{q_i\\,\\hat{\\mathbf{r}}_i}{r_i^2}',
+      '\\mathbf{E} = \\dfrac{1}{4\\pi\\varepsilon_0} \\sum \\dfrac{q_i\\,\\hat{\\mathbf{r}}_i}{r_i^2}',
       `(${state.twoChargePair.label})`,
-      `E = Σ k_e q_i r̂_i / r_i²  (${state.twoChargePair.label})`
+      `E = Σ q_i r̂_i / (4πε₀ r_i²)  (${state.twoChargePair.label})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -429,9 +429,9 @@ function syncUiFromState() {
     }
     renderFormulaLine(
       readoutE,
-      `E = \\dfrac{k_e |q|}{r^2} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
+      `E = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{|q|}{r^2} = ${Math.round(eAt5Cm)}\\ \\text{V/m}`,
       `(${eDir})`,
-      `E = k_e|q| / r² = ${Math.round(eAt5Cm)} V/m  (${eDir})`
+      `E = |q| / (4πε₀ r²) = ${Math.round(eAt5Cm)} V/m  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -538,25 +538,25 @@ function syncUiFromState() {
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
       renderFormulaLine(
         readoutV,
-        'V(r) = \\sum \\dfrac{k_e q_i}{\\max(r, R_i)}',
+        'V(r) = \\dfrac{1}{4\\pi\\varepsilon_0} \\sum \\dfrac{q_i}{\\max(r, R_i)}',
         '(constant inside R₁, continuous across shells)',
-        'V(r) = Σ k_e q_i / max(r, R_i)  (constant inside R₁, continuous across shells)'
+        'V(r) = Σ q_i / (4πε₀ max(r, R_i))  (constant inside R₁, continuous across shells)'
       );
     } else if (state.wireShape === WireShape.TWO_CHARGES) {
       renderFormulaLine(
         readoutV,
-        'V = k_e \\!\\left(\\dfrac{q_1}{r_1} + \\dfrac{q_2}{r_2}\\right)',
+        'V = \\dfrac{1}{4\\pi\\varepsilon_0}\\!\\left(\\dfrac{q_1}{r_1} + \\dfrac{q_2}{r_2}\\right)',
         state.twoChargePair.id === 'DIPOLE'
           ? '(+V red, V=0 neutral plane, −V blue)'
           : '(constant-potential surfaces)',
-        'V = k_e(q₁/r₁ + q₂/r₂)'
+        'V = (q₁/r₁ + q₂/r₂) / (4πε₀)'
       );
     } else if (state.wireShape === WireShape.POINT_CHARGE) {
-      renderFormulaLine(readoutV, 'V = \\dfrac{k_e q}{r}', '(concentric spherical equipotentials)', 'V = k_e q / r  (concentric spherical equipotentials)');
+      renderFormulaLine(readoutV, 'V = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{q}{r}', '(concentric spherical equipotentials)', 'V = q / (4πε₀ r)  (concentric spherical equipotentials)');
     } else if (state.wireShape === WireShape.STRAIGHT) {
       renderFormulaLine(readoutV, 'V(r) = \\dfrac{\\lambda}{2\\pi\\varepsilon_0}\\ln\\!\\left(\\dfrac{r_0}{r}\\right)', '(cylindrical equipotentials)', 'V(r) = (λ / 2πε₀) ln(r₀ / r)  (cylindrical equipotentials)');
     } else {
-      renderFormulaLine(readoutV, 'V = \\int \\dfrac{k_e\\,dq}{r}', '(equipotential shells perpendicular to E)', 'V = ∫ k_e dq / r  (equipotential shells perpendicular to E)');
+      renderFormulaLine(readoutV, 'V = \\dfrac{1}{4\\pi\\varepsilon_0}\\int \\dfrac{dq}{r}', '(equipotential shells perpendicular to E)', 'V = ∫ dq / (4πε₀ r)  (equipotential shells perpendicular to E)');
     }
   }
 

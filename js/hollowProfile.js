@@ -149,7 +149,7 @@ export class HollowSphereProfile {
     const eBot = expanded ? 120 : 66;
     const eMid = (eTop + eBot) * 0.5;
     const eHalf = (eBot - eTop) * (expanded ? 0.42 : 0.44);
-    drawGridGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'E(r) = k_e Q_enc(r) / r²');
+    drawGridGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'E(r) = Q_enc(r) / (4πε₀ r²)');
 
     const ePts = [`${left.toFixed(1)},${eMid.toFixed(1)}`];
     for (let i = 0; i < count; i++) {
@@ -214,7 +214,7 @@ export class HollowSphereProfile {
     const vHalf = (vBot - vTop) * (expanded ? 0.42 : 0.44);
     const v0 = evaluateConcentricSpheres(0, count, qSlice).potential;
     const vCol = v0 > 0.05 ? '#fb7185' : v0 < -0.05 ? '#60a5fa' : '#cbd5e1';
-    drawGridGuides(vTop, vBot, vMid, 'V', showV, vCol, 'V(r) = Σ k_e q_i / max(r, R_i)');
+    drawGridGuides(vTop, vBot, vMid, 'V', showV, vCol, 'V(r) = Σ q_i / (4πε₀ max(r, R_i))');
 
     const vPts = [];
     const vSamples = expanded ? 96 : 72;
