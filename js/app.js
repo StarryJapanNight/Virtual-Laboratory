@@ -374,6 +374,13 @@ function syncUiFromState(rendererExtra = null) {
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
+  const isStaticNoB =
+    state.wireShape === WireShape.FLAT_DISK ||
+    state.wireShape === WireShape.CAPACITOR ||
+    state.wireShape === WireShape.HOLLOW_SPHERE ||
+    state.wireShape === WireShape.TWO_CHARGES;
+  readoutB.classList.toggle('hidden', isStaticNoB);
+
   if (state.wireShape === WireShape.BAR_MAGNET) {
     if (state.showMagneticField) {
       renderFormulaLine(
@@ -399,7 +406,6 @@ function syncUiFromState(rendererExtra = null) {
     }
   } else if (state.wireShape === WireShape.FLAT_DISK) {
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'away from disk' : 'toward disk';
-    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(static uniformly charged disk, v = 0)', 'B = 0  (static uniformly charged disk)');
     renderFormulaLine(
       readoutE,
       'E_y = \\dfrac{\\sigma}{2\\varepsilon_0}\\!\\left(1 - \\dfrac{|y|}{\\sqrt{y^2 + R^2}}\\right)',
@@ -416,7 +422,6 @@ function syncUiFromState(rendererExtra = null) {
   } else if (state.wireShape === WireShape.CAPACITOR) {
     const isPosTop = state.chargePolarity.id === 'POSITIVE';
     const eDir = isPosTop ? 'downward ↓ −Y' : 'upward ↑ +Y';
-    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(electrostatic parallel-plate capacitor, v = 0)', 'B = 0  (parallel-plate capacitor)');
     renderFormulaLine(
       readoutE,
       'E = \\dfrac{\\sigma}{\\varepsilon_0} = \\dfrac{\\Delta V}{d}',
@@ -438,7 +443,6 @@ function syncUiFromState(rendererExtra = null) {
       return qRunning > 0 ? `+${qRunning}` : String(qRunning);
     });
     const qSummary = qSlice.map((q, i) => `q_${i + 1} = ${q > 0 ? `+${q}` : q}`).join(',\\; ');
-    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(static concentric spheres, v = 0)', 'B = 0  (static concentric spheres, v = 0)');
     renderFormulaLine(
       readoutE,
       'E = \\dfrac{1}{4\\pi\\varepsilon_0} \\dfrac{Q_{\\text{enc}}(r)}{r^2}',
@@ -452,7 +456,6 @@ function syncUiFromState(rendererExtra = null) {
       `${state.concentricSphereCount} shell${state.concentricSphereCount > 1 ? 's' : ''}: ${qSummary}`
     );
   } else if (state.wireShape === WireShape.TWO_CHARGES) {
-    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(two static charges, v = 0)', 'B = 0  (two static charges, v = 0)');
     renderFormulaLine(
       readoutE,
       '\\mathbf{E} = \\dfrac{1}{4\\pi\\varepsilon_0} \\sum \\dfrac{q_i\\,\\hat{\\mathbf{r}}_i}{r_i^2}',
