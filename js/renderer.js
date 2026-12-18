@@ -743,7 +743,7 @@ export class WireEmWebRenderer {
       const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
       const wireH = is2D ? 0.025 : 4.4 * Math.max(1.0, vol * 0.85);
       this.bindLitMesh(this.cylinderMesh);
-      setTranslateScale(this.modelMatrix, 0, 0, 0, 0.175, wireH, 0.175);
+      setTranslateScale(this.modelMatrix, 0, 0, 0, 0.35, wireH, 0.35);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
       this.drawLitMesh(this.cylinderMesh, 0.72, 0.8, 0.92, is2D ? 0.45 : 0.17, 0.1);
@@ -924,7 +924,7 @@ export class WireEmWebRenderer {
     gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
     if (this.state.wireShape === WireShape.STRAIGHT) {
       const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
-      setTranslateScale(this.modelMatrix, 0, 0, 0, 1, is2D ? 0.006 : Math.max(1.0, vol * 0.85), 1);
+      setTranslateScale(this.modelMatrix, 0, 0, 0, 2.0, is2D ? 0.006 : Math.max(1.0, vol * 0.85), 2.0);
     } else {
       setIdentity(this.modelMatrix);
     }
@@ -1366,8 +1366,8 @@ export class WireEmWebRenderer {
     const span = halfSpan * 2.0;
     const activeStrands = iMag >= 0.75 ? 5 : iMag >= 0.25 ? 4 : 2;
     const totalStrands = 5;
-    const ballRadius = 0.042;
-    const rOrbit = 0.082;
+    const ballRadius = 0.056;
+    const rOrbit = 0.19;
     const flowShift = this.currentFlowTime * 0.16;
     for (let si = 0; si < activeStrands; si++) {
       const k = STRAIGHT_STRAND_ORDER[si];
@@ -1535,7 +1535,7 @@ export class WireEmWebRenderer {
 
     this.bindLitMesh(this.cylinderMesh);
     const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
-    const rStartTube = 0.24;
+    const rStartTube = 0.38;
     const rEndTube = 2.04 * vol;
     const segCount = Math.max(8, Math.round(7 * vol));
     const segLen = (rEndTube - rStartTube) / segCount;
@@ -1562,7 +1562,7 @@ export class WireEmWebRenderer {
     if (!drawFlowPulses) return;
 
     this.bindLitMesh(this.sphereMesh);
-    const rMin = 0.3;
+    const rMin = 0.38;
     const rMax = 2.02 * vol;
     const rSpan = rMax - rMin;
     const pulsesPerRay = Math.max(2, Math.round(2 * vol));
@@ -1599,7 +1599,7 @@ export class WireEmWebRenderer {
     if (this.isCutout2D() && isEquipotential) {
       gl.disable(gl.CULL_FACE);
       const bands = 20;
-      const rMin = 0.22;
+      const rMin = 0.36;
       const rMax = 1.66 + 0.8 * vol;
       for (let bi = 0; bi < bands; bi++) {
         const r0 = rMin + ((rMax - rMin) * bi) / bands;
@@ -1619,8 +1619,8 @@ export class WireEmWebRenderer {
     if (isEquipotential) {
       // Equal potential steps V ~ ln(r0/r) correspond to geometric radii
       const count = Math.max(2, Math.min(7, Math.round(3 * density * (0.75 + 0.25 * vol))));
-      const rMin = 0.42;
-      const rMax = 0.42 + (1.82 - 0.42) * Math.max(1.0, vol * 0.75);
+      const rMin = 0.46;
+      const rMax = 0.46 + (1.82 - 0.42) * Math.max(1.0, vol * 0.75);
       radii = Array.from({ length: count }, (_, i) => rMin * Math.pow(rMax / rMin, i / (count - 1)));
     }
     const wireScaleY = Math.max(1.0, vol * 0.85);
@@ -1740,7 +1740,7 @@ export class WireEmWebRenderer {
 
     const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
     const arrowsPerRay = Math.max(2, Math.min(10, Math.round(3 * density * (0.55 + 0.45 * vol))));
-    const rMin = 0.28;
+    const rMin = 0.4;
     const rMax = 2.05 * vol;
     const rSpan = rMax - rMin;
     for (let yi = 0; yi < yLevels.length; yi++) {
@@ -2559,7 +2559,7 @@ export class WireEmWebRenderer {
     const iDir = Math.abs(s.currentAmps) > 0.05 ? Math.sign(s.currentAmps) : 0;
     const col = [0.94, 0.78, 0.42];
     if (s.wireShape === WireShape.STRAIGHT) {
-      this.drawCrossSectionSymbolXY(0, 0.025, 0, 0.125, iDir, col, true);
+      this.drawCrossSectionSymbolXY(0, 0.025, 0, 0.24, iDir, col, true);
       return;
     }
     if (

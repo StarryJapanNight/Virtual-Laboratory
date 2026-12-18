@@ -854,7 +854,7 @@ export class HollowSphereProfile {
     const left = expanded ? 40 : 24;
     const right = expanded ? 444 : 266;
     const w = right - left;
-    const rWire = 0.175;
+    const rWire = 0.35;
     const rMax = 1.15;
     const xOfR = (r) => left + (r / rMax) * w;
 
