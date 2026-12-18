@@ -460,41 +460,17 @@ function syncUiFromState(rendererExtra = null) {
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
-  readoutB.classList.toggle('hidden', isStaticNoB || (isUniformField && !state.showMagneticField));
-  readoutE.classList.toggle('hidden', isMagneticBottle || (isUniformField && !state.showElectricField));
+  readoutB.classList.toggle('hidden', isStaticNoB || isUniformField);
+  readoutE.classList.toggle('hidden', isMagneticBottle);
+  readoutCarriers.classList.toggle('hidden', isUniformField);
 
   if (state.wireShape === WireShape.UNIFORM_FIELD) {
-    if (state.showMagneticField) {
-      renderFormulaLine(
-        readoutB,
-        '\\mathbf{B} = B_0\\,\\hat{\\mathbf{b}}',
-        `(${state.uniformBDir.label}, uniform horizontal)`,
-        `B = B₀ b̂  (${state.uniformBDir.label})`
-      );
-    }
-    if (state.showElectricField) {
-      renderFormulaLine(
-        readoutE,
-        '\\mathbf{E} = E_0\\,\\hat{\\mathbf{e}}',
-        `(${state.uniformEDir.label}, uniform horizontal)`,
-        `E = E₀ ê  (${state.uniformEDir.label})`
-      );
-    }
-    const telem = renderer.getLatestParticleTelemetry();
-    if (telem) {
-      const qLabel = telem.sign > 0 ? '+q' : '−q';
-      renderFormulaLine(
-        readoutCarriers,
-        '',
-        `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`
-      );
-    } else {
-      renderFormulaLine(
-        readoutCarriers,
-        '',
-        'Click anywhere in the 3D scene (or "+ Drop") to launch a test charge.'
-      );
-    }
+    renderFormulaLine(
+      readoutE,
+      '\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v} \\times \\mathbf{B})',
+      '',
+      'F = q(E + v × B)'
+    );
   } else if (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) {
     if (state.showMagneticField) {
       if (state.wireShape === WireShape.MAGNETIC_BOTTLE) {
@@ -732,17 +708,10 @@ function syncUiFromState(rendererExtra = null) {
     );
   }
 
-  readoutV.classList.toggle('hidden', !state.showEquipotentials);
-  if (state.showEquipotentials) {
+  readoutV.classList.toggle('hidden', !state.showEquipotentials || isUniformField);
+  if (state.showEquipotentials && !isUniformField) {
     if (state.wireShape === WireShape.BAR_MAGNET) {
       renderFormulaLine(readoutV, 'V = 0', '(no electric field for bar magnet)', 'V = 0  (no electric field for bar magnet)');
-    } else if (state.wireShape === WireShape.UNIFORM_FIELD) {
-      renderFormulaLine(
-        readoutV,
-        'V = -\\mathbf{E}\\cdot\\mathbf{r}',
-        '(planar equipotential sheets ⊥ E)',
-        'V = −E·r  (planar equipotentials ⊥ E)'
-      );
     } else if (state.wireShape === WireShape.FLAT_DISK) {
       renderFormulaLine(
         readoutV,
@@ -1299,8 +1268,7 @@ function loop(nowMs) {
   }
   if (
     (state.wireShape === WireShape.BAR_MAGNET ||
-      state.wireShape === WireShape.MAGNETIC_BOTTLE ||
-      state.wireShape === WireShape.UNIFORM_FIELD) &&
+      state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
     !infoCard.classList.contains('hidden')
   ) {
     const telem = renderer.getLatestParticleTelemetry();
