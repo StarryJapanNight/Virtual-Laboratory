@@ -379,7 +379,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
   const bLines = [];
   const numAz = Math.max(4, Math.min(10, Math.round(6 * (0.65 + 0.35 * density))));
   if (shape === WireShape.TOROID) {
-    // High-resolution internal toroidal core seeds spanning inner (stronger 1/r) to outer (weaker) core
+    // Coaxial closed toroidal core loops strictly confined inside the windings (B ~ 1/r)
     const coreSeeds = [
       { r: 0.97, y: 0 },
       { r: 1.11, y: 0 },
@@ -391,15 +391,27 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
       { r: 1.15, y: -0.17 },
       { r: 1.35, y: -0.17 },
     ];
+    const segsRing = 96;
     for (const cs of coreSeeds) {
-      const seed = { x: cs.r, y: cs.y, z: 0 };
-      const pts = integrateStreamline(seed, evalB, 0.045, 250, 2.2, 1.0, segs, wireRadius * 0.9, true);
-      if (pts.length >= 16) {
-        const first = pts[0];
-        const last = pts[pts.length - 1];
-        const closedLoop = Math.hypot(last.x - first.x, last.y - first.y, last.z - first.z) < 0.16;
-        bLines.push({ pts, closed: closedLoop, totalLen: annotateArcLengths(pts), inPlane2D: Math.abs(cs.y) < 1e-4 });
+      const mag = 1.25 / cs.r;
+      const normMag = Math.max(0.55, Math.min(1.0, 0.97 / cs.r));
+      const pts = [];
+      for (let k = 0; k <= segsRing; k++) {
+        const theta = (TWO_PI * k) / segsRing;
+        pts.push({
+          x: cs.r * Math.cos(theta),
+          y: cs.y,
+          z: cs.r * Math.sin(theta),
+          mag,
+          normMag,
+        });
       }
+      bLines.push({
+        pts,
+        closed: true,
+        totalLen: annotateArcLengths(pts),
+        inPlane2D: Math.abs(cs.y) < 1e-4,
+      });
     }
   } else {
     const bRadiiSeeds = shape === WireShape.LOOP
@@ -492,7 +504,9 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
     }
   }
 
-  normalizeFieldLines(bLines);
+  if (shape !== WireShape.TOROID) {
+    normalizeFieldLines(bLines);
+  }
   normalizeFieldLines(eLines);
 
   // 3. 3D Vector Arrow Grid points
