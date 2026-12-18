@@ -37,6 +37,17 @@ function computeCameraBasis(yawDeg, pitchDeg) {
   };
 }
 
+function normalizeVec(v) {
+  if (!v) return null;
+  const len = Math.hypot(v[0], v[1], v[2]);
+  if (len <= 1e-4) return null;
+  return [v[0] / len, v[1] / len, v[2] / len];
+}
+
+function fmtVec(v) {
+  return v ? `${v[0].toFixed(2)},${v[1].toFixed(2)},${v[2].toFixed(2)}` : '0';
+}
+
 export class RightHandRuleAxes {
   constructor(svgElRef, eqElRef) {
     this.svg = svgElRef;
@@ -46,14 +57,37 @@ export class RightHandRuleAxes {
 
   update(yawDeg, pitchDeg, chargeSpeed, polarity) {
     const vSign = Math.abs(chargeSpeed) > 0.05 ? Math.sign(chargeSpeed) : 0;
-    const qSign = polarity.sign;
-    const sig = `${yawDeg.toFixed(1)}|${pitchDeg.toFixed(1)}|${vSign}|${qSign}`;
+    this.updateVectors(yawDeg, pitchDeg, [0, vSign, 0], [0, 0, 1], polarity.sign);
+  }
+
+  updateVectors(yawDeg, pitchDeg, vRaw, bRaw, qSign = 1) {
+    const vVec = normalizeVec(vRaw);
+    const bVec = normalizeVec(bRaw);
+    const signQ = qSign >= 0 ? 1 : -1;
+
+    let fVec = null;
+    let crossMag = 0;
+    if (vVec && bVec) {
+      const cx = vVec[1] * bVec[2] - vVec[2] * bVec[1];
+      const cy = vVec[2] * bVec[0] - vVec[0] * bVec[2];
+      const cz = vVec[0] * bVec[1] - vVec[1] * bVec[0];
+      crossMag = Math.hypot(cx, cy, cz);
+      if (crossMag >= 0.05) {
+        fVec = [(signQ * cx) / crossMag, (signQ * cy) / crossMag, (signQ * cz) / crossMag];
+      }
+    }
+
+    const sig = `${yawDeg.toFixed(1)}|${pitchDeg.toFixed(1)}|${fmtVec(vVec)}|${fmtVec(bVec)}|${signQ}|${fVec ? 1 : 0}`;
     if (sig === this.lastSignature) return;
     this.lastSignature = sig;
 
-    if (vSign === 0) {
+    if (!bVec) {
+      renderMathEl(this.eqEl, '\\mathbf{F} = 0\\ (B = 0)', 'F = 0 (B = 0)');
+    } else if (!vVec) {
       renderMathEl(this.eqEl, '\\mathbf{F} = 0\\ (v = 0)', 'F = 0 (v = 0)');
-    } else if (qSign > 0) {
+    } else if (!fVec) {
+      renderMathEl(this.eqEl, '\\mathbf{F} = 0\\ (\\mathbf{v} \\parallel \\mathbf{B})', 'F = 0 (v ∥ B)');
+    } else if (signQ > 0) {
       renderMathEl(this.eqEl, '\\mathbf{F} = (+q)\\,\\mathbf{v} \\times \\mathbf{B}', 'F = (+q) v × B');
     } else {
       renderMathEl(this.eqEl, '\\mathbf{F} = (-q)\\,\\mathbf{v} \\times \\mathbf{B}', 'F = (−q) v × B');
@@ -85,12 +119,8 @@ export class RightHandRuleAxes {
       }));
     }
 
-    const vVec = [0, vSign, 0];
-    const bVec = [0, 0, 1];
-    const fVec = [qSign * vSign, 0, 0];
-
     // 2. Orthogonal 90-degree corner squares + Right-Hand curl arc from V to B
-    if (vSign !== 0) {
+    if (fVec && vVec && bVec) {
       const sq = 0.28;
       const quads = [
         { a: fVec, b: vVec, fill: 'rgba(251, 113, 133, 0.14)', stroke: 'rgba(253, 224, 71, 0.45)' },
@@ -110,29 +140,43 @@ export class RightHandRuleAxes {
         }));
       }
 
-      // Curl arc from V toward B (showing RHR finger curl from v -> B)
-      const arcR = 0.54;
-      const arcPts = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = (Math.PI * 0.5 * (0.12 + 0.76 * (i / 14)));
-        const pt = P(0, vSign * arcR * Math.cos(t), arcR * Math.sin(t));
-        arcPts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+      // Curl arc from V toward B along the shortest great-circle arc (SLERP)
+      const dot = Math.max(-1, Math.min(1, vVec[0] * bVec[0] + vVec[1] * bVec[1] + vVec[2] * bVec[2]));
+      const theta = Math.acos(dot);
+      const sinTheta = Math.sin(theta);
+      if (sinTheta >= 0.05) {
+        const arcR = 0.54;
+        const arcPts = [];
+        for (let i = 0; i <= 14; i++) {
+          const u = 0.12 + 0.76 * (i / 14);
+          const wV = Math.sin((1 - u) * theta) / sinTheta;
+          const wB = Math.sin(u * theta) / sinTheta;
+          const pt = P(
+            arcR * (wV * vVec[0] + wB * bVec[0]),
+            arcR * (wV * vVec[1] + wB * bVec[1]),
+            arcR * (wV * vVec[2] + wB * bVec[2])
+          );
+          arcPts.push(`${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
+        }
+        this.svg.appendChild(svgEl('polyline', {
+          points: arcPts.join(' '),
+          fill: 'none',
+          stroke: 'rgba(226, 232, 240, 0.55)',
+          'stroke-width': 1.25,
+          'stroke-dasharray': '2.5 2',
+        }));
       }
-      this.svg.appendChild(svgEl('polyline', {
-        points: arcPts.join(' '),
-        fill: 'none',
-        stroke: 'rgba(226, 232, 240, 0.55)',
-        'stroke-width': 1.25,
-        'stroke-dasharray': '2.5 2',
-      }));
     }
 
-    // 3. Depth-sorted active 3D axes arrows (B, plus V and F when moving)
-    const activeAxes = [
-      { key: 'B', vec: bVec, color: '#38bdf8' },
-    ];
-    if (vSign !== 0) {
+    // 3. Depth-sorted active 3D axes arrows (B, V, and F when non-zero)
+    const activeAxes = [];
+    if (bVec) {
+      activeAxes.push({ key: 'B', vec: bVec, color: '#38bdf8' });
+    }
+    if (vVec) {
       activeAxes.push({ key: 'V', vec: vVec, color: '#fde047' });
+    }
+    if (fVec) {
       activeAxes.push({ key: 'F', vec: fVec, color: '#fb7185' });
     }
 
@@ -239,7 +283,7 @@ export class RightHandRuleAxes {
       cx: o.x.toFixed(1),
       cy: o.y.toFixed(1),
       r: 4.5,
-      fill: qSign > 0 ? '#f5383d' : '#4270fa',
+      fill: signQ > 0 ? '#f5383d' : '#4270fa',
       stroke: '#ffffff',
       'stroke-width': 1.2,
     }));

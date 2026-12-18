@@ -9,9 +9,9 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=18';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=48';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=49';
 import { HollowSphereProfile } from './hollowProfile.js?v=23';
-import { RightHandRuleAxes } from './rhrAxes.js?v=2';
+import { RightHandRuleAxes } from './rhrAxes.js?v=3';
 import { renderFormulaLine, renderMathEl, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=18';
 
@@ -312,9 +312,12 @@ function syncUiFromState(rendererExtra = null) {
   canvas.classList.toggle('drop-cursor', isDropShape && state.dropModeActive);
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
-  rhrCard.classList.toggle('hidden', !isPointCharge);
+  const showRhrCard = isPointCharge || isUniformField;
+  rhrCard.classList.toggle('hidden', !showRhrCard);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
+  } else if (isUniformField) {
+    updateUniformFieldRhr();
   }
   if (isHollowSphere) {
     document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
@@ -1268,11 +1271,33 @@ canvas.addEventListener(
 // Initial sync & animation loop
 syncUiFromState();
 
+function updateUniformFieldRhr() {
+  const telem = renderer.getLatestParticleTelemetry();
+  const bDir = state.uniformBDir;
+  const bVec = state.showMagneticField ? [bDir.x, bDir.y, bDir.z] : [0, 0, 0];
+  let vVec;
+  let qSign;
+  if (telem) {
+    vVec = [telem.vx, telem.vy, telem.vz];
+    qSign = telem.sign;
+  } else {
+    const isRest = state.dropVelocityDir.id === 'REST' || state.dropSpeed <= 0.05;
+    vVec = isRest
+      ? [0, 0, 0]
+      : [state.dropVelocityDir.x, state.dropVelocityDir.y, state.dropVelocityDir.z];
+    qSign = state.testChargePolarity.sign;
+  }
+  rhrAxes.updateVectors(renderer.yawDeg, renderer.pitchDeg, vVec, bVec, qSign);
+}
+
 function loop(nowMs) {
   renderer.render(nowMs);
   if (state.wireShape === WireShape.POINT_CHARGE) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
-  } else if (
+  } else if (state.wireShape === WireShape.UNIFORM_FIELD) {
+    updateUniformFieldRhr();
+  }
+  if (
     (state.wireShape === WireShape.BAR_MAGNET ||
       state.wireShape === WireShape.MAGNETIC_BOTTLE ||
       state.wireShape === WireShape.UNIFORM_FIELD) &&
