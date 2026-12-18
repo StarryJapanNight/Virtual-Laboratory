@@ -399,7 +399,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
     }
   } else {
     const bRadiiSeeds = shape === WireShape.LOOP
-      ? [0.09, 0.16, 0.32, 0.80]
+      ? [0.06, 0.12, 0.22, 0.40, 0.64, 0.92]
       : [0.08, 0.15, 0.32, 0.62];
 
     const bMaxSteps = Math.round(165 * vol * 1.45);
@@ -451,9 +451,10 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
     }
   } else if (shape === WireShape.LOOP) {
     const R = 1.32;
+    const loopEAz = Math.max(12, Math.min(36, Math.round(eAz * 1.5)));
     const poloidalAngles = density >= 1.6 ? [-2.2, -1.1, 0, 1.1, 2.2, Math.PI] : [-1.8, -0.6, 0.6, 1.8, Math.PI];
-    for (let ai = 0; ai < eAz; ai++) {
-      const phi = (TWO_PI * ai) / eAz;
+    for (let ai = 0; ai < loopEAz; ai++) {
+      const phi = (TWO_PI * ai) / loopEAz;
       const cx = Math.cos(phi), sz = -Math.sin(phi);
       for (const alpha of poloidalAngles) {
         const rr = R + (wireRadius + 0.08) * Math.cos(alpha);
