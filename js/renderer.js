@@ -830,7 +830,14 @@ export class WireEmWebRenderer {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floorGridMesh.vbo);
     gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
-    setIdentity(this.modelMatrix);
+    if (this.state.wireShape === WireShape.STRAIGHT) {
+      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
+      const wireScaleY = Math.max(1.0, vol * 0.85);
+      const bottomY = -2.2 * wireScaleY - 0.08;
+      setTranslateScale(this.modelMatrix, 0, bottomY + 2.25, 0, wireScaleY, 1, wireScaleY);
+    } else {
+      setIdentity(this.modelMatrix);
+    }
     multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
     gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
     gl.uniform4f(this.lineShader.uColor, 0.58, 0.70, 0.88, 0.52);
