@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js?v=14';
+import { WireShape } from './physics.js?v=15';
 
 export const SHAPE_OPTIONS = [
   {
@@ -72,6 +72,19 @@ export const SHAPE_OPTIONS = [
         <rect x="14.5" y="13" width="9" height="10" rx="1.2" fill="#386bfa"/>
         <text x="19" y="10.3" text-anchor="middle" fill="#fff" font-size="6.8" font-weight="800" font-family="system-ui,sans-serif">N</text>
         <text x="19" y="20.3" text-anchor="middle" fill="#fff" font-size="6.8" font-weight="800" font-family="system-ui,sans-serif">S</text>
+      </svg>
+    `,
+  },
+  {
+    id: WireShape.MAGNETIC_BOTTLE,
+    label: 'Magnetic Bottle',
+    hint: 'Mirror trap · B-field & trapped particle',
+    svg: `
+      <svg viewBox="0 0 38 26" aria-hidden="true">
+        <path d="M13 3 C15 8, 9 13, 13 23 M25 3 C23 8, 29 13, 25 23 M19 2 V24" fill="none" stroke="#38bdf8" stroke-width="1.25" stroke-linecap="round"/>
+        <ellipse cx="19" cy="6.2" rx="8.5" ry="2.4" fill="none" stroke="#e09040" stroke-width="1.8"/>
+        <ellipse cx="19" cy="19.8" rx="8.5" ry="2.4" fill="none" stroke="#e09040" stroke-width="1.8"/>
+        <circle cx="19" cy="13" r="2.2" fill="#f5383d" stroke="#fca5a5" stroke-width="0.8"/>
       </svg>
     `,
   },

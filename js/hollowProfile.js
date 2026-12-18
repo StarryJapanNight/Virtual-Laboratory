@@ -6,8 +6,8 @@ import {
   CYL_CAP_OUTER_INNER_RADIUS,
   CYL_CAP_OUTER_OUTER_RADIUS,
   evaluateConcentricSpheres,
-} from './physics.js?v=14';
-import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=32';
+} from './physics.js?v=15';
+import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=33';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -1,4 +1,7 @@
 import {
+  BOTTLE_COIL_HALF_GAP,
+  BOTTLE_COIL_RADIUS,
+  BOTTLE_COIL_TUBE_RADIUS,
   CAPACITOR_HALF_DEPTH,
   CAPACITOR_HALF_GAP,
   CAPACITOR_HALF_THICKNESS,
@@ -11,7 +14,7 @@ import {
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=14';
+} from './physics.js?v=15';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -970,6 +973,96 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
   );
   axisS.reverse();
   if (axisS.length >= 4) bLines.push({ pts: axisS, closed: false, totalLen: annotateArcLengths(axisS), inPlane2D: true });
+
+  normalizeFieldLines(bLines);
+  return { bLines, eLines: [], bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [] };
+}
+
+let cachedMagneticBottleSegs = null;
+
+function getMagneticBottleSegments() {
+  if (cachedMagneticBottleSegs) return cachedMagneticBottleSegs;
+  const R = BOTTLE_COIL_RADIUS;
+  const H = BOTTLE_COIL_HALF_GAP;
+  const nPhi = 36;
+  const segs = [];
+  for (const yc of [-H, H]) {
+    for (let i = 0; i < nPhi; i++) {
+      const a0 = (TWO_PI * i) / nPhi;
+      const a1 = (TWO_PI * (i + 1)) / nPhi;
+      const p0x = R * Math.cos(a0);
+      const p0z = -R * Math.sin(a0);
+      const p1x = R * Math.cos(a1);
+      const p1z = -R * Math.sin(a1);
+      const dx = p1x - p0x;
+      const dz = p1z - p0z;
+      segs.push({
+        mx: 0.5 * (p0x + p1x),
+        my: yc,
+        mz: 0.5 * (p0z + p1z),
+        dx,
+        dy: 0,
+        dz,
+        len: Math.hypot(dx, dz),
+      });
+    }
+  }
+  cachedMagneticBottleSegs = segs;
+  return segs;
+}
+
+export function evaluateMagneticBottleB(x, y, z, orientationSign = 1) {
+  const segs = getMagneticBottleSegments();
+  const f = evaluateUnitB(x, y, z, segs, 0.018);
+  return {
+    x: f.x * orientationSign,
+    y: f.y * orientationSign,
+    z: f.z * orientationSign,
+    mag: f.mag,
+  };
+}
+
+export function buildMagneticBottleFieldData(volumeScale = 2.5) {
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
+  const segs = getMagneticBottleSegments();
+  const evalB = (x, y, z) => evaluateUnitB(x, y, z, segs, 0.018);
+
+  const R = BOTTLE_COIL_RADIUS;
+  const H = BOTTLE_COIL_HALF_GAP;
+  const stopDist = BOTTLE_COIL_TUBE_RADIUS + 0.025;
+  const insideBottleCoils = (x, y, z) => {
+    const rho = Math.hypot(x, z);
+    return Math.hypot(rho - R, Math.abs(y) - H) < stopDist;
+  };
+
+  const bLines = [];
+  const numAz = 8;
+  const bellyRadii = [0.24, 0.48, 0.72, 0.96, 1.20];
+  const maxSteps = Math.round(240 * vol * 1.45);
+  const maxR = 4.2 * vol;
+  const maxY = 3.6 * vol;
+
+  for (const rs of bellyRadii) {
+    for (let ai = 0; ai < numAz; ai++) {
+      const phi = (TWO_PI * ai) / numAz;
+      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
+      const seed = { x: rs * Math.cos(phi), y: 0, z: -rs * Math.sin(phi) };
+      const line = buildBidirectionalLine(seed, evalB, 0.085, maxSteps, maxR, maxY, segs, 0, insideBottleCoils);
+      if (line.pts.length >= 6) {
+        line.totalLen = annotateArcLengths(line.pts);
+        line.inPlane2D = inPlane2D;
+        bLines.push(line);
+      }
+    }
+  }
+
+  // Central axis streamline along Y passing cleanly through both mirror throats
+  const axisLine = buildBidirectionalLine({ x: 0, y: 0, z: 0 }, evalB, 0.085, Math.round(45 * vol), maxR, maxY, segs, 0, insideBottleCoils);
+  if (axisLine.pts.length >= 6) {
+    axisLine.totalLen = annotateArcLengths(axisLine.pts);
+    axisLine.inPlane2D = true;
+    bLines.push(axisLine);
+  }
 
   normalizeFieldLines(bLines);
   return { bLines, eLines: [], bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [] };

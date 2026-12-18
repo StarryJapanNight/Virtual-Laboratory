@@ -7,12 +7,12 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=14';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=41';
-import { HollowSphereProfile } from './hollowProfile.js?v=18';
+} from './physics.js?v=15';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=42';
+import { HollowSphereProfile } from './hollowProfile.js?v=19';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js?v=14';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=15';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
@@ -198,9 +198,14 @@ const STATIC_NO_B_SHAPES = new Set([
 
 function syncUiFromState(rendererExtra = null) {
   const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
+  const isMagneticBottle = state.wireShape === WireShape.MAGNETIC_BOTTLE;
+  const isPureBOnly = isBarMagnet || isMagneticBottle;
   const isStaticNoB = STATIC_NO_B_SHAPES.has(state.wireShape);
-  if (isBarMagnet) {
+  if (isPureBOnly) {
     state.showElectricField = false;
+  }
+  if (isMagneticBottle) {
+    state.showEquipotentials = false;
   }
   if (isStaticNoB) {
     state.showMagneticField = false;
@@ -214,7 +219,11 @@ function syncUiFromState(rendererExtra = null) {
   toggleBLabel.classList.toggle('disabled', isStaticNoB);
   toggleBLabel.title = isStaticNoB ? 'No magnetic field for static charges' : '';
   toggleV.checked = state.showEquipotentials;
-  toggleV.closest('.field-toggle').classList.toggle('active', state.showEquipotentials);
+  toggleV.disabled = isMagneticBottle;
+  const toggleVLabel = toggleV.closest('.field-toggle');
+  toggleVLabel.classList.toggle('active', state.showEquipotentials);
+  toggleVLabel.classList.toggle('disabled', isMagneticBottle);
+  toggleVLabel.title = isMagneticBottle ? 'Pure magnetic field (no electric potential)' : '';
   selectShape.value = state.wireShape;
 
   const activeMeta = optionMetaById.get(state.wireShape);
@@ -264,17 +273,18 @@ function syncUiFromState(rendererExtra = null) {
   const isCapacitor = state.wireShape === WireShape.CAPACITOR;
   const isCylCapacitor = state.wireShape === WireShape.CYLINDRICAL_CAPACITOR;
   const isStraight = state.wireShape === WireShape.STRAIGHT;
-  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor && !isCylCapacitor;
+  const isDropShape = isBarMagnet || isMagneticBottle;
+  const hasWire = !isPointCharge && !isTwoCharges && !isDropShape && !isHollowSphere && !isFlatDisk && !isCapacitor && !isCylCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
   });
-  toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
+  toggleE.closest('.field-toggle').classList.toggle('hidden', isPureBOnly);
   singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk && !isCapacitor && !isCylCapacitor);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
-  barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
+  barMagnetParticlePanel.classList.toggle('hidden', !isDropShape);
   concentricSpheresPanel.classList.toggle('hidden', !isHollowSphere);
-  canvas.classList.toggle('drop-cursor', isBarMagnet && state.dropModeActive);
+  canvas.classList.toggle('drop-cursor', isDropShape && state.dropModeActive);
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
@@ -350,7 +360,7 @@ function syncUiFromState(rendererExtra = null) {
     }
   }
 
-  if (isBarMagnet) {
+  if (isDropShape) {
     btnDropMode.classList.toggle('active', state.dropModeActive);
     btnDropMode.textContent = state.dropModeActive ? 'Click 3D: ON' : 'Click 3D: OFF';
     const pCount = renderer.getDroppedParticleCount();
@@ -411,19 +421,31 @@ function syncUiFromState(rendererExtra = null) {
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
   readoutB.classList.toggle('hidden', isStaticNoB);
+  readoutE.classList.toggle('hidden', isMagneticBottle);
 
-  if (state.wireShape === WireShape.BAR_MAGNET) {
+  if (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) {
     if (state.showMagneticField) {
-      renderFormulaLine(
-        readoutB,
-        '\\mathbf{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{3(\\mathbf{m}\\cdot\\hat{\\mathbf{r}})\\hat{\\mathbf{r}} - \\mathbf{m}}{r^3}',
-        `(${state.magnetOrientation.label})`,
-        `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
-      );
+      if (state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+        renderFormulaLine(
+          readoutB,
+          '\\mathbf{B} = \\mathbf{B}_{\\text{top}} + \\mathbf{B}_{\\text{bot}}',
+          '(magnetic mirror trap · strongest at ends)',
+          'B = B_top + B_bot  (magnetic mirror trap)'
+        );
+      } else {
+        renderFormulaLine(
+          readoutB,
+          '\\mathbf{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{3(\\mathbf{m}\\cdot\\hat{\\mathbf{r}})\\hat{\\mathbf{r}} - \\mathbf{m}}{r^3}',
+          `(${state.magnetOrientation.label})`,
+          `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
+        );
+      }
     } else {
       renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(B-Field toggled off for test charge)', 'B = 0  (B-Field toggled off for test charge)');
     }
-    renderFormulaLine(readoutE, '\\mathbf{E} = 0', '(pure magnetic dipole field)', 'E = 0  (pure magnetic dipole field)');
+    if (state.wireShape === WireShape.BAR_MAGNET) {
+      renderFormulaLine(readoutE, '\\mathbf{E} = 0', '(pure magnetic dipole field)', 'E = 0  (pure magnetic dipole field)');
+    }
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
       const qLabel = telem.sign > 0 ? '+q' : '−q';
@@ -433,7 +455,13 @@ function syncUiFromState(rendererExtra = null) {
         `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`
       );
     } else {
-      renderFormulaLine(readoutCarriers, '', 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.');
+      renderFormulaLine(
+        readoutCarriers,
+        '',
+        state.wireShape === WireShape.MAGNETIC_BOTTLE
+          ? 'Click inside the magnetic bottle (or "+ Drop") to launch a test charge.'
+          : 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.'
+      );
     }
   } else if (state.wireShape === WireShape.FLAT_DISK) {
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'away from disk' : 'toward disk';
@@ -710,7 +738,8 @@ function syncUiFromState(rendererExtra = null) {
 
 // Event listeners
 toggleE.addEventListener('change', () => {
-  state.showElectricField = state.wireShape === WireShape.BAR_MAGNET ? false : toggleE.checked;
+  const isPureB = state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE;
+  state.showElectricField = isPureB ? false : toggleE.checked;
   syncUiFromState();
 });
 
@@ -720,7 +749,7 @@ toggleB.addEventListener('change', () => {
 });
 
 toggleV.addEventListener('change', () => {
-  state.showEquipotentials = toggleV.checked;
+  state.showEquipotentials = state.wireShape === WireShape.MAGNETIC_BOTTLE ? false : toggleV.checked;
   syncUiFromState();
 });
 
@@ -768,7 +797,7 @@ function applyShapeDefaults(targetShape, resetAll = false) {
       state.concentricSphereCount = 3;
       state.concentricCharges = [2, -3, 1];
     }
-  } else if (targetShape === WireShape.BAR_MAGNET) {
+  } else if (targetShape === WireShape.BAR_MAGNET || targetShape === WireShape.MAGNETIC_BOTTLE) {
     state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = false;
     state.showMagneticField = true;
@@ -1042,7 +1071,11 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId);
   if (!prev) {
-    if (pointers.size === 0 && state.wireShape === WireShape.BAR_MAGNET && state.dropModeActive) {
+    if (
+      pointers.size === 0 &&
+      (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
+      state.dropModeActive
+    ) {
       renderer.setHoverDropScreenPos(e.clientX, e.clientY);
     }
     return;
@@ -1058,7 +1091,8 @@ canvas.addEventListener('pointermove', (e) => {
   prev.y = e.clientY;
 
   if (pointers.size === 1) {
-    if (prev.moved || !state.dropModeActive || state.wireShape !== WireShape.BAR_MAGNET) {
+    const isDropShape = state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE;
+    if (prev.moved || !state.dropModeActive || !isDropShape) {
       renderer.orbitBy(-dx * 0.35, dy * 0.3);
     }
   } else if (pointers.size === 2) {
@@ -1079,7 +1113,7 @@ function handlePointerEnd(e, isCancel) {
     !prev.moved &&
     pointers.size === 1 &&
     (prev.button === 0 || prev.button === undefined) &&
-    state.wireShape === WireShape.BAR_MAGNET &&
+    (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
     state.dropModeActive;
 
   pointers.delete(e.pointerId);
@@ -1116,7 +1150,10 @@ function loop(nowMs) {
   renderer.render(nowMs);
   if (state.wireShape === WireShape.POINT_CHARGE) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
-  } else if (state.wireShape === WireShape.BAR_MAGNET && !infoCard.classList.contains('hidden')) {
+  } else if (
+    (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
+    !infoCard.classList.contains('hidden')
+  ) {
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
       const qLabel = telem.sign > 0 ? '+q' : '−q';

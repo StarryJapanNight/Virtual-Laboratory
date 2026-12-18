@@ -7,13 +7,15 @@ import {
   buildCurvedShapeFieldData,
   buildCylindricalCapacitorFieldData,
   buildFlatDiskFieldData,
+  buildMagneticBottleFieldData,
   buildTwoChargesFieldData,
   evaluateBarMagnetB,
+  evaluateMagneticBottleB,
   samplePathAt,
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=32';
+} from './fieldSolver.js?v=33';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -36,8 +38,11 @@ import {
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=13';
+} from './meshes.js?v=14';
 import {
+  BOTTLE_COIL_HALF_GAP,
+  BOTTLE_COIL_RADIUS,
+  BOTTLE_COIL_TUBE_RADIUS,
   CameraPreset,
   CAPACITOR_HALF_DEPTH,
   CAPACITOR_HALF_GAP,
@@ -66,7 +71,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=14';
+} from './physics.js?v=15';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -382,7 +387,8 @@ export class WireEmWebRenderer {
     if (resetView || partial.wireShape === WireShape.POINT_CHARGE && prevShape !== WireShape.POINT_CHARGE) {
       this.pointChargeY = 0;
     }
-    if (resetView || (partial.wireShape && partial.wireShape !== WireShape.BAR_MAGNET)) {
+    const isDropShape = nextShape === WireShape.BAR_MAGNET || nextShape === WireShape.MAGNETIC_BOTTLE;
+    if (resetView || (partial.wireShape && !isDropShape)) {
       this.droppedParticles.length = 0;
       this.hoverDropPoint = null;
     }
@@ -407,8 +413,11 @@ export class WireEmWebRenderer {
       }
     }
     Object.assign(this.state, stateUpdates, { viewMode: nextMode, concentricViewMode: nextMode });
-    if (this.state.wireShape === WireShape.BAR_MAGNET) {
+    if (this.state.wireShape === WireShape.BAR_MAGNET || this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
       this.state.showElectricField = false;
+    }
+    if (this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      this.state.showEquipotentials = false;
     }
   }
 
@@ -482,7 +491,9 @@ export class WireEmWebRenderer {
         ? vSign * eSign
         : s.wireShape === WireShape.BAR_MAGNET
           ? s.magnetOrientation.sign
-          : iSign;
+          : s.wireShape === WireShape.MAGNETIC_BOTTLE
+            ? 1
+            : iSign;
       this.currentFlowTime += dt * carrierSign * 0.65;
 
       if (isPointCharge) {
@@ -497,7 +508,7 @@ export class WireEmWebRenderer {
 
       this.bFlowTime += dt * bSign * 0.9;
       this.eFlowTime += dt * eSign * 0.9;
-      if (s.wireShape === WireShape.BAR_MAGNET) {
+      if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
         this.stepDroppedParticles(dt);
       }
     }
@@ -588,6 +599,15 @@ export class WireEmWebRenderer {
         this.drawUniformElectricField(true);
       }
       this.drawDroppedParticleVectors();
+    } else if (s.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      if (!is2D) {
+        this.drawMagneticBottleCoils();
+      }
+      if (s.showMagneticField) {
+        if (showStreamtubes) this.drawCurvedStreamtubes(true, !showArrowGrid);
+        if (showArrowGrid) this.drawCurvedArrows(true, true);
+      }
+      this.drawDroppedParticleVectors();
     } else if (s.wireShape === WireShape.HOLLOW_SPHERE) {
       if (s.showElectricField) {
         if (showStreamtubes) this.drawHollowSphereStreamtubes(!showArrowGrid);
@@ -610,7 +630,7 @@ export class WireEmWebRenderer {
     if (!is2D) {
       this.drawFloorGrid();
     }
-    if (s.wireShape === WireShape.BAR_MAGNET) {
+    if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
       this.drawDroppedParticleTrails();
     }
     gl.disableVertexAttribArray(this.lineShader.aPosition);
@@ -623,7 +643,7 @@ export class WireEmWebRenderer {
       this.drawChargeShells(charges);
     } else {
       this.drawChargeShells(charges);
-      if (s.wireShape === WireShape.BAR_MAGNET) {
+      if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
         this.drawHoverDropGhost();
       }
 
@@ -650,7 +670,7 @@ export class WireEmWebRenderer {
     gl.disableVertexAttribArray(this.litShader.aNormal);
 
     this.useLineProgram();
-    if (is2D && s.showEquipotentials && usesCurvedCache && s.wireShape !== WireShape.BAR_MAGNET) {
+    if (is2D && s.showEquipotentials && usesCurvedCache && s.wireShape !== WireShape.BAR_MAGNET && s.wireShape !== WireShape.MAGNETIC_BOTTLE) {
       this.drawCurvedEquipotentials2D();
     }
     this.drawWireframeRod();
@@ -697,6 +717,7 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET ||
+      this.state.wireShape === WireShape.MAGNETIC_BOTTLE ||
       this.state.wireShape === WireShape.CAPACITOR ||
       this.state.wireShape === WireShape.CYLINDRICAL_CAPACITOR ||
       this.state.wireShape === WireShape.FLAT_DISK
@@ -771,7 +792,8 @@ export class WireEmWebRenderer {
     if (
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
-      this.state.wireShape === WireShape.BAR_MAGNET
+      this.state.wireShape === WireShape.BAR_MAGNET ||
+      this.state.wireShape === WireShape.MAGNETIC_BOTTLE
     ) {
       return;
     }
@@ -1115,13 +1137,26 @@ export class WireEmWebRenderer {
     }
   }
 
+  drawMagneticBottleCoils() {
+    const gl = this.gl;
+    const ringMesh = this.getMagneticRingMesh(BOTTLE_COIL_RADIUS, BOTTLE_COIL_TUBE_RADIUS);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    this.bindLitMesh(ringMesh);
+    for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
+      setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
+      this.drawLitMesh(ringMesh, 0.84, 0.56, 0.24, 1.0, 0.42);
+    }
+    gl.disable(gl.CULL_FACE);
+  }
+
   collectChargePositions() {
     const s = this.state;
     const iMag = Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
     const is2D = this.isCutout2D();
     const charges = [];
 
-    if (s.wireShape === WireShape.BAR_MAGNET) {
+    if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
       for (const p of this.droppedParticles) {
         charges.push({ x: p.x, y: p.y, z: p.z, radius: 0.145, sign: p.sign });
       }
@@ -1405,6 +1440,7 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET ||
+      this.state.wireShape === WireShape.MAGNETIC_BOTTLE ||
       this.state.wireShape === WireShape.HOLLOW_SPHERE ||
       this.state.wireShape === WireShape.FLAT_DISK ||
       this.state.wireShape === WireShape.CAPACITOR ||
@@ -1778,18 +1814,19 @@ export class WireEmWebRenderer {
     const s = this.state;
     const isTwoCharges = s.wireShape === WireShape.TWO_CHARGES;
     const isBarMagnet = s.wireShape === WireShape.BAR_MAGNET;
+    const isMagneticBottle = s.wireShape === WireShape.MAGNETIC_BOTTLE;
     const isFlatDisk = s.wireShape === WireShape.FLAT_DISK;
     const isCapacitor = s.wireShape === WireShape.CAPACITOR;
     const isCylCapacitor = s.wireShape === WireShape.CYLINDRICAL_CAPACITOR;
     const vol = Math.max(1.0, Math.min(2.5, s.fieldVolumeScale || 1.0));
     const volKey = vol.toFixed(1);
-    const iMag = isBarMagnet ? 1.0 : Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
+    const iMag = isBarMagnet || isMagneticBottle ? 1.0 : Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
     const iBucket = Math.round(iMag * 40);
     const key = isTwoCharges
       ? `${s.wireShape}|${s.twoChargePair.id}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
       : isBarMagnet
         ? `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${volKey}`
-        : isFlatDisk || isCapacitor || isCylCapacitor
+        : isFlatDisk || isCapacitor || isCylCapacitor || isMagneticBottle
           ? `${s.wireShape}|${volKey}`
           : `${s.wireShape}|${s.vectorDensityScale.toFixed(1)}|${iBucket}|${volKey}`;
     if (this.curvedCacheKey === key && this.curvedCache) return;
@@ -1802,18 +1839,20 @@ export class WireEmWebRenderer {
       ? buildTwoChargesFieldData(s.twoChargePair, s.vectorDensityScale, vol)
       : isBarMagnet
         ? buildBarMagnetFieldData(s.vectorDensityScale, vol)
-        : isFlatDisk
-          ? buildFlatDiskFieldData(vol)
-          : isCapacitor
-            ? buildCapacitorFieldData(vol)
-            : isCylCapacitor
-              ? buildCylindricalCapacitorFieldData(vol)
-              : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag, vol);
+        : isMagneticBottle
+          ? buildMagneticBottleFieldData(vol)
+          : isFlatDisk
+            ? buildFlatDiskFieldData(vol)
+            : isCapacitor
+              ? buildCapacitorFieldData(vol)
+              : isCylCapacitor
+                ? buildCylindricalCapacitorFieldData(vol)
+                : buildCurvedShapeFieldData(s.wireShape, s.vectorDensityScale, iMag, vol);
     if (!data) return;
 
     let wireTubeMesh = null;
     let wireMeshCage = null;
-    if (!isTwoCharges && !isBarMagnet && !isFlatDisk && !isCapacitor && !isCylCapacitor && data.pathInfo) {
+    if (!isTwoCharges && !isBarMagnet && !isMagneticBottle && !isFlatDisk && !isCapacitor && !isCylCapacitor && data.pathInfo) {
       const { points, closed, wireRadius } = data.pathInfo;
       const radialSegs = s.wireShape === WireShape.TOROID ? 10 : 14;
       const ringStep = s.wireShape === WireShape.TOROID ? 5 : s.wireShape === WireShape.COIL ? 4 : 2;
@@ -1907,7 +1946,9 @@ export class WireEmWebRenderer {
     const dirSign = isMagnetic
       ? (this.state.wireShape === WireShape.BAR_MAGNET
           ? this.state.magnetOrientation.sign
-          : (this.state.currentAmps >= 0 ? 1 : -1))
+          : this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+            ? 1
+            : (this.state.currentAmps >= 0 ? 1 : -1))
       : (this.state.wireShape === WireShape.TWO_CHARGES ? 1 : this.state.chargePolarity.sign);
     const flowDist = isMagnetic ? this.bFlowTime : this.eFlowTime;
 
@@ -1922,7 +1963,9 @@ export class WireEmWebRenderer {
     if (!drawFlowPulses) return;
 
     const iMag = isMagnetic
-      ? (this.state.wireShape === WireShape.BAR_MAGNET ? 1.0 : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
+      ? (this.state.wireShape === WireShape.BAR_MAGNET || this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+          ? 1.0
+          : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
       : 1.0;
     const iScale = isMagnetic ? magneticLogNorm(iMag, 10) : 1.0;
     this.bindLitMesh(this.sphereMesh);
@@ -1960,12 +2003,16 @@ export class WireEmWebRenderer {
       const dirSign = isMagnetic
         ? (this.state.wireShape === WireShape.BAR_MAGNET
             ? this.state.magnetOrientation.sign
-            : (this.state.currentAmps >= 0 ? 1 : -1))
+            : this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+              ? 1
+              : (this.state.currentAmps >= 0 ? 1 : -1))
         : (this.state.wireShape === WireShape.TWO_CHARGES ? 1 : this.state.chargePolarity.sign);
       const flowDist = isMagnetic ? this.bFlowTime : this.eFlowTime;
 
       const iMag = isMagnetic
-        ? (this.state.wireShape === WireShape.BAR_MAGNET ? 1.0 : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
+        ? (this.state.wireShape === WireShape.BAR_MAGNET || this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+            ? 1.0
+            : Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)))
         : 1.0;
       const iScale = isMagnetic ? magneticLogNorm(iMag, 10) : 1.0;
       for (let li = 0; li < lines.length; li++) {
@@ -2007,7 +2054,9 @@ export class WireEmWebRenderer {
     const dirSign = isMagnetic
       ? (this.state.wireShape === WireShape.BAR_MAGNET
           ? this.state.magnetOrientation.sign
-          : (this.state.currentAmps >= 0 ? 1 : -1))
+          : this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+            ? 1
+            : (this.state.currentAmps >= 0 ? 1 : -1))
       : (this.state.wireShape === WireShape.TWO_CHARGES ? 1 : this.state.chargePolarity.sign);
     const iMag = isMagnetic ? (0.45 + 0.75 * Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10))) : 1.0;
 
@@ -2553,6 +2602,14 @@ export class WireEmWebRenderer {
       this.drawCrossSectionSymbolXY(0, 0.025, 0, 0.24, iDir, col, true);
       return;
     }
+    if (s.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      const rSym = BOTTLE_COIL_TUBE_RADIUS * 1.15;
+      for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
+        this.drawCrossSectionSymbolXY(BOTTLE_COIL_RADIUS, yCoil, 0.02, rSym, -1, col, false);
+        this.drawCrossSectionSymbolXY(-BOTTLE_COIL_RADIUS, yCoil, 0.02, rSym, 1, col, false);
+      }
+      return;
+    }
     if (
       s.wireShape !== WireShape.LOOP &&
       s.wireShape !== WireShape.COIL &&
@@ -2839,17 +2896,19 @@ export class WireEmWebRenderer {
       z *= s;
     }
 
-    // Ensure spawn point is outside the bar magnet solid box
-    const padW = BAR_MAGNET_WIDTH * 0.5 + 0.22;
-    const padH = BAR_MAGNET_HEIGHT * 0.5 + 0.22;
-    const padD = BAR_MAGNET_DEPTH * 0.5 + 0.22;
-    if (Math.abs(x) < padW && Math.abs(y) < padH && Math.abs(z) < padD) {
-      const px = padW - Math.abs(x);
-      const pz = padD - Math.abs(z);
-      if (px <= pz) {
-        x = (x >= 0 ? 1 : -1) * padW;
-      } else {
-        z = (z >= 0 ? 1 : -1) * padD;
+    if (this.state.wireShape === WireShape.BAR_MAGNET) {
+      // Ensure spawn point is outside the bar magnet solid box
+      const padW = BAR_MAGNET_WIDTH * 0.5 + 0.22;
+      const padH = BAR_MAGNET_HEIGHT * 0.5 + 0.22;
+      const padD = BAR_MAGNET_DEPTH * 0.5 + 0.22;
+      if (Math.abs(x) < padW && Math.abs(y) < padH && Math.abs(z) < padD) {
+        const px = padW - Math.abs(x);
+        const pz = padD - Math.abs(z);
+        if (px <= pz) {
+          x = (x >= 0 ? 1 : -1) * padW;
+        } else {
+          z = (z >= 0 ? 1 : -1) * padD;
+        }
       }
     }
 
@@ -2857,7 +2916,7 @@ export class WireEmWebRenderer {
   }
 
   setHoverDropScreenPos(clientX, clientY) {
-    if (this.state.wireShape !== WireShape.BAR_MAGNET) {
+    if (this.state.wireShape !== WireShape.BAR_MAGNET && this.state.wireShape !== WireShape.MAGNETIC_BOTTLE) {
       this.hoverDropPoint = null;
       return;
     }
@@ -2884,7 +2943,9 @@ export class WireEmWebRenderer {
     let by = 0;
     let bz = 0;
     if (bActive) {
-      const b = evaluateBarMagnetB(x, y, z, s.magnetOrientation.sign);
+      const b = s.wireShape === WireShape.MAGNETIC_BOTTLE
+        ? evaluateMagneticBottleB(x, y, z, 1)
+        : evaluateBarMagnetB(x, y, z, s.magnetOrientation.sign);
       bx = b.x;
       by = b.y;
       bz = b.z;
@@ -2937,14 +2998,20 @@ export class WireEmWebRenderer {
   }
 
   dropPresetParticle() {
-    // Drop slightly staggered around the magnet side so repeated demo clicks stay distinct
     const idx = this.droppedParticles.length % 4;
-    const offsets = [
-      { x: 1.15, y: 0.45, z: 0.15 },
-      { x: -1.15, y: 0.45, z: -0.15 },
-      { x: 0.95, y: -0.35, z: 0.55 },
-      { x: 0.25, y: 1.65, z: 0.25 },
-    ];
+    const offsets = this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+      ? [
+          { x: 0.16, y: 0.52, z: 0.0 },
+          { x: -0.18, y: -0.48, z: 0.08 },
+          { x: 0.0, y: 0.36, z: 0.20 },
+          { x: 0.20, y: -0.32, z: -0.12 },
+        ]
+      : [
+          { x: 1.15, y: 0.45, z: 0.15 },
+          { x: -1.15, y: 0.45, z: -0.15 },
+          { x: 0.95, y: -0.35, z: 0.55 },
+          { x: 0.25, y: 1.65, z: 0.25 },
+        ];
     const p = offsets[idx];
     return this.dropTestParticleAt(p.x, p.y, p.z);
   }
@@ -3015,24 +3082,53 @@ export class WireEmWebRenderer {
         p.vy += (h / 6) * (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay);
         p.vz += (h / 6) * (k1.az + 2 * k2.az + 2 * k3.az + k4.az);
 
-        // Collide cleanly with the bar magnet solid body
-        const hx = BAR_MAGNET_WIDTH * 0.5 + p.radius;
-        const hy = BAR_MAGNET_HEIGHT * 0.5 + p.radius;
-        const hz = BAR_MAGNET_DEPTH * 0.5 + p.radius;
-        if (Math.abs(p.x) < hx && Math.abs(p.y) < hy && Math.abs(p.z) < hz) {
-          const ox = hx - Math.abs(p.x);
-          const oy = hy - Math.abs(p.y);
-          const oz = hz - Math.abs(p.z);
-          const restitution = 0.55;
-          if (ox <= oy && ox <= oz) {
-            p.x = (p.x >= 0 ? 1 : -1) * hx;
-            p.vx = -p.vx * restitution;
-          } else if (oy <= ox && oy <= oz) {
-            p.y = (p.y >= 0 ? 1 : -1) * hy;
-            p.vy = -p.vy * restitution;
-          } else {
-            p.z = (p.z >= 0 ? 1 : -1) * hz;
-            p.vz = -p.vz * restitution;
+        if (this.state.wireShape === WireShape.BAR_MAGNET) {
+          // Collide cleanly with the bar magnet solid body
+          const hx = BAR_MAGNET_WIDTH * 0.5 + p.radius;
+          const hy = BAR_MAGNET_HEIGHT * 0.5 + p.radius;
+          const hz = BAR_MAGNET_DEPTH * 0.5 + p.radius;
+          if (Math.abs(p.x) < hx && Math.abs(p.y) < hy && Math.abs(p.z) < hz) {
+            const ox = hx - Math.abs(p.x);
+            const oy = hy - Math.abs(p.y);
+            const oz = hz - Math.abs(p.z);
+            const restitution = 0.55;
+            if (ox <= oy && ox <= oz) {
+              p.x = (p.x >= 0 ? 1 : -1) * hx;
+              p.vx = -p.vx * restitution;
+            } else if (oy <= ox && oy <= oz) {
+              p.y = (p.y >= 0 ? 1 : -1) * hy;
+              p.vy = -p.vy * restitution;
+            } else {
+              p.z = (p.z >= 0 ? 1 : -1) * hz;
+              p.vz = -p.vz * restitution;
+            }
+          }
+        } else if (this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+          // Collide cleanly with the two solid torus mirror coils
+          const rho = Math.hypot(p.x, p.z);
+          const tubeColR = BOTTLE_COIL_TUBE_RADIUS + p.radius;
+          for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
+            const dr = rho - BOTTLE_COIL_RADIUS;
+            const dy = p.y - yCoil;
+            const dist = Math.hypot(dr, dy);
+            if (dist < tubeColR && dist > 1e-6) {
+              const nr = dr / dist;
+              const ny = dy / dist;
+              const ux = rho > 1e-6 ? p.x / rho : 1;
+              const uz = rho > 1e-6 ? p.z / rho : 0;
+              const nx = nr * ux;
+              const nz = nr * uz;
+              p.x += nx * (tubeColR - dist);
+              p.y += ny * (tubeColR - dist);
+              p.z += nz * (tubeColR - dist);
+              const vn = p.vx * nx + p.vy * ny + p.vz * nz;
+              if (vn < 0) {
+                const factor = 1.65 * vn;
+                p.vx -= factor * nx;
+                p.vy -= factor * ny;
+                p.vz -= factor * nz;
+              }
+            }
           }
         }
       }
