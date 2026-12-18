@@ -1167,33 +1167,22 @@ export class WireEmWebRenderer {
       const outerSign = -innerSign;
       if (is2D) {
         const y2D = 0.028;
-        const nIn = 8;
-        for (let i = 0; i < nIn; i++) {
-          const a = (TWO_PI * i) / nIn;
+        const count = 12;
+        for (let i = 0; i < count; i++) {
+          const a = (TWO_PI * i) / count;
+          const c = Math.cos(a);
+          const sn = Math.sin(a);
           charges.push({
-            x: (CYL_CAP_INNER_RADIUS + 0.036) * Math.cos(a),
+            x: (CYL_CAP_INNER_RADIUS + 0.036) * c,
             y: y2D,
-            z: (CYL_CAP_INNER_RADIUS + 0.036) * Math.sin(a),
+            z: (CYL_CAP_INNER_RADIUS + 0.036) * sn,
             radius: 0.04,
             sign: innerSign,
           });
-        }
-        const nOut = 14;
-        for (let i = 0; i < nOut; i++) {
-          const a = (TWO_PI * i) / nOut;
-          const c = Math.cos(a);
-          const sn = Math.sin(a);
           charges.push({
             x: (CYL_CAP_OUTER_INNER_RADIUS - 0.036) * c,
             y: y2D,
             z: (CYL_CAP_OUTER_INNER_RADIUS - 0.036) * sn,
-            radius: 0.04,
-            sign: outerSign,
-          });
-          charges.push({
-            x: (CYL_CAP_OUTER_OUTER_RADIUS + 0.036) * c,
-            y: y2D,
-            z: (CYL_CAP_OUTER_OUTER_RADIUS + 0.036) * sn,
             radius: 0.04,
             sign: outerSign,
           });
