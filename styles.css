@@ -75,6 +75,14 @@ body {
   pointer-events: auto;
 }
 
+@media (min-width: 820px) {
+  .hud-top {
+    right: auto;
+    width: 312px;
+    max-width: none;
+  }
+}
+
 .top-card {
   padding: 10px 14px;
   display: flex;
@@ -225,7 +233,8 @@ h1 {
 
   .hud-bottom-left > .info-card {
     pointer-events: auto;
-    max-width: min(440px, calc(100vw - 348px));
+    width: 312px;
+    max-width: none;
   }
 }
 
@@ -429,7 +438,7 @@ h1 {
     left: auto;
     bottom: 12px;
     right: 12px;
-    width: 212px;
+    width: 312px;
   }
 
   #rhr-card {

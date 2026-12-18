@@ -33,12 +33,12 @@ export class HollowSphereProfile {
     renderMathEl(this.subEl, `${shellsLabel} \\cdot Q_{\\text{tot}} = ${totalStr}`, `${count} Shell${count > 1 ? 's' : ''} · Q_tot = ${totalStr}`);
     this.svg.textContent = '';
 
-    const vbW = expanded ? 460 : 196;
+    const vbW = expanded ? 460 : 276;
     const vbH = expanded ? 276 : 150;
     this.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
 
     const left = expanded ? 40 : 24;
-    const right = expanded ? 444 : 188;
+    const right = expanded ? 444 : 266;
     const w = right - left;
     const rMax = 2.45;
     const xOfR = (r) => left + (r / rMax) * w;
