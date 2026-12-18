@@ -331,23 +331,43 @@ export class HollowSphereProfile {
       this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
     };
 
-    // 1. E_y(y): 0 outside and inside plates, constant (-sign * E0) inside the gap
+    // 1. E_y(y): 0 inside solid metal plates, strong uniform (-sign * E0) inside gap, weak finite perpendicular E outside
     const eTop = 14;
     const eBot = expanded ? 120 : 66;
     const eMid = (eTop + eBot) * 0.5;
     const eHalf = (eBot - eTop) * (expanded ? 0.36 : 0.38);
     drawGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'Electric Field E_y(y)');
 
+    const xOutL = xOfY(-halfGap - halfT);
     const xGapL = xOfY(-halfGap + halfT);
     const xGapR = xOfY(halfGap - halfT);
-    const eGapY = eMid + sign * eHalf; // +Top/-Bot -> E points downward (-Y)
+    const xOutR = xOfY(halfGap + halfT);
+    const eGapY = eMid + sign * eHalf; // +Top/-Bot -> strong downward (-Y) inside gap
+    const extFrac = (d) => 0.32 / (1 + d * d * 2.2);
+    const ePtsLeft = [];
+    const extSteps = expanded ? 16 : 12;
+    for (let k = 0; k <= extSteps; k++) {
+      const y = -ySpan + ((-halfGap - halfT - (-ySpan)) * k) / extSteps;
+      const d = (-halfGap - halfT) - y;
+      const eyNorm = sign * extFrac(d);
+      ePtsLeft.push(`${xOfY(y).toFixed(1)},${(eMid - eyNorm * eHalf).toFixed(1)}`);
+    }
+    const ePtsRight = [];
+    for (let k = 0; k <= extSteps; k++) {
+      const y = (halfGap + halfT) + ((ySpan - (halfGap + halfT)) * k) / extSteps;
+      const d = y - (halfGap + halfT);
+      const eyNorm = sign * extFrac(d);
+      ePtsRight.push(`${xOfY(y).toFixed(1)},${(eMid - eyNorm * eHalf).toFixed(1)}`);
+    }
     const ePts = [
-      `${left.toFixed(1)},${eMid.toFixed(1)}`,
+      ...ePtsLeft,
+      `${xOutL.toFixed(1)},${eMid.toFixed(1)}`,
       `${xGapL.toFixed(1)},${eMid.toFixed(1)}`,
       `${xGapL.toFixed(1)},${eGapY.toFixed(1)}`,
       `${xGapR.toFixed(1)},${eGapY.toFixed(1)}`,
       `${xGapR.toFixed(1)},${eMid.toFixed(1)}`,
-      `${right.toFixed(1)},${eMid.toFixed(1)}`,
+      `${xOutR.toFixed(1)},${eMid.toFixed(1)}`,
+      ...ePtsRight,
     ];
     this.svg.appendChild(svgEl('polyline', {
       points: ePts.join(' '),
@@ -360,15 +380,15 @@ export class HollowSphereProfile {
     }));
 
     if (expanded) {
-      for (const cx of [(left + xGapL) * 0.5, (xGapR + right) * 0.5]) {
+      for (const cx of [(left + xOutL) * 0.5, (xOutR + right) * 0.5]) {
         this.svg.appendChild(svgEl('text', {
           x: cx.toFixed(1),
-          y: eMid - 8,
+          y: sign > 0 ? eMid + 14 : eMid - 8,
           'text-anchor': 'middle',
-          fill: '#94a3b8',
-          'font-size': 9.5,
+          fill: '#86efac',
+          'font-size': 9.0,
           'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        }, 'E ≈ 0'));
+        }, 'Weak E_ext'));
       }
       this.svg.appendChild(svgEl('text', {
         x: xOfY(0).toFixed(1),
@@ -378,10 +398,10 @@ export class HollowSphereProfile {
         'font-size': 9.5,
         'font-weight': 700,
         'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      }, sign > 0 ? 'Uniform E_y = −σ/ε₀' : 'Uniform E_y = +σ/ε₀'));
+      }, sign > 0 ? 'Strong E_y ≈ −σ/ε₀' : 'Strong E_y ≈ +σ/ε₀'));
     }
 
-    // 2. V(y): linear ramp through V = 0 across the gap, constant plateaus at plates
+    // 2. V(y): smooth exterior decay, flat constant at each solid plate, linear ramp through V = 0 across gap
     const vTop = expanded ? 144 : 80;
     const vBot = expanded ? 248 : 132;
     const vMid = (vTop + vBot) * 0.5;
@@ -393,8 +413,31 @@ export class HollowSphereProfile {
     const vYBot = vMid + sign * vHalf;
     const vYTop = vMid - sign * vHalf;
     const xZero = xOfY(0);
+    const vExtDecay = (d) => 1 / (1 + d * 0.9);
+    const vLeftPts = [];
+    for (let k = 0; k <= extSteps; k++) {
+      const y = -ySpan + ((-halfGap - halfT - (-ySpan)) * k) / extSteps;
+      const d = (-halfGap - halfT) - y;
+      const val = -sign * vExtDecay(d);
+      vLeftPts.push(`${xOfY(y).toFixed(1)},${(vMid - val * vHalf).toFixed(1)}`);
+    }
+    vLeftPts.push(`${xOutL.toFixed(1)},${vYBot.toFixed(1)}`);
+    vLeftPts.push(`${xGapL.toFixed(1)},${vYBot.toFixed(1)}`);
+    vLeftPts.push(`${xZero.toFixed(1)},${vMid.toFixed(1)}`);
+
+    const vRightPts = [
+      `${xZero.toFixed(1)},${vMid.toFixed(1)}`,
+      `${xGapR.toFixed(1)},${vYTop.toFixed(1)}`,
+      `${xOutR.toFixed(1)},${vYTop.toFixed(1)}`,
+    ];
+    for (let k = 0; k <= extSteps; k++) {
+      const y = (halfGap + halfT) + ((ySpan - (halfGap + halfT)) * k) / extSteps;
+      const d = y - (halfGap + halfT);
+      const val = sign * vExtDecay(d);
+      vRightPts.push(`${xOfY(y).toFixed(1)},${(vMid - val * vHalf).toFixed(1)}`);
+    }
     this.svg.appendChild(svgEl('polyline', {
-      points: `${left.toFixed(1)},${vYBot.toFixed(1)} ${xGapL.toFixed(1)},${vYBot.toFixed(1)} ${xZero.toFixed(1)},${vMid.toFixed(1)}`,
+      points: vLeftPts.join(' '),
       fill: 'none',
       stroke: vColorLeft,
       'stroke-width': expanded ? 2.6 : 2.1,
@@ -403,7 +446,7 @@ export class HollowSphereProfile {
       opacity: showV ? 1 : 0.28,
     }));
     this.svg.appendChild(svgEl('polyline', {
-      points: `${xZero.toFixed(1)},${vMid.toFixed(1)} ${xGapR.toFixed(1)},${vYTop.toFixed(1)} ${right.toFixed(1)},${vYTop.toFixed(1)}`,
+      points: vRightPts.join(' '),
       fill: 'none',
       stroke: vColorRight,
       'stroke-width': expanded ? 2.6 : 2.1,

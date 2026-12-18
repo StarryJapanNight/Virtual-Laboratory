@@ -1096,7 +1096,7 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
     }
   }
 
-  const softSq = 0.025;
+  const softSq = 0.012;
   const scaleV = 12.0;
   const smoothstepDisk = (a, b, x) => {
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -1185,6 +1185,56 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
       const pts = integrateStreamline(seed, evalE, 0.08, maxSteps, maxR, maxY, [], 0, false, insidePlates);
       if (pts.length >= 4) {
         eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+      }
+    }
+  }
+
+  // Outer perpendicular E-field lines above top plate (+) and below bottom plate (-)
+  const extStartY = halfGap + halfT + 0.055;
+  const extSteps = 22;
+  const extStepLen = 0.085;
+  const evalNegE = (px, py, pz) => {
+    const f = evalE(px, py, pz);
+    return { x: -f.x, y: -f.y, z: -f.z, mag: f.mag };
+  };
+  const extRadii = [0, 0.24 * R, 0.48 * R, 0.72 * R];
+  for (const rs of extRadii) {
+    const azCount = rs === 0 ? 1 : eAz;
+    for (let ai = 0; ai < azCount; ai++) {
+      const phi = (TWO_PI * ai) / azCount;
+      const inPlane2D = rs === 0 || Math.abs(Math.sin(phi)) < 1e-4;
+      const cx = Math.cos(phi);
+      const sz = -Math.sin(phi);
+      const topPts = integrateStreamline(
+        { x: rs * cx, y: extStartY, z: rs * sz },
+        evalE,
+        extStepLen,
+        extSteps,
+        maxR,
+        maxY,
+        [],
+        0,
+        false,
+        insidePlates
+      );
+      if (topPts.length >= 4) {
+        eLines.push({ pts: topPts, closed: false, totalLen: annotateArcLengths(topPts), inPlane2D });
+      }
+      const botPts = integrateStreamline(
+        { x: rs * cx, y: -extStartY, z: rs * sz },
+        evalNegE,
+        extStepLen,
+        extSteps,
+        maxR,
+        maxY,
+        [],
+        0,
+        false,
+        insidePlates
+      );
+      botPts.reverse();
+      if (botPts.length >= 4) {
+        eLines.push({ pts: botPts, closed: false, totalLen: annotateArcLengths(botPts), inPlane2D });
       }
     }
   }

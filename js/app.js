@@ -10,8 +10,8 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=10';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=28';
-import { HollowSphereProfile } from './hollowProfile.js?v=8';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=29';
+import { HollowSphereProfile } from './hollowProfile.js?v=9';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=10';
@@ -423,8 +423,8 @@ function syncUiFromState(rendererExtra = null) {
       readoutCarriers,
       '',
       isPosTop
-        ? 'Top (+) and bottom (−) inner charges attract; E flows downward with edge fringing.'
-        : 'Top (−) and bottom (+) inner charges attract; E flows upward with edge fringing.'
+        ? 'Top (+) and bottom (−) plates produce strong downward E inside and weaker perpendicular E outside.'
+        : 'Top (−) and bottom (+) plates produce strong upward E inside and weaker perpendicular E outside.'
     );
   } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
     const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);

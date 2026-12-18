@@ -12,7 +12,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=24';
+} from './fieldSolver.js?v=25';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -523,6 +523,9 @@ export class WireEmWebRenderer {
       s.wireShape === WireShape.FLAT_DISK ||
       s.wireShape === WireShape.CAPACITOR
     ) {
+      if (s.wireShape === WireShape.CAPACITOR) {
+        this.drawCapacitorPlates();
+      }
       if (s.showElectricField) {
         if (showStreamtubes) this.drawCurvedStreamtubes(false, !showArrowGrid);
         if (showArrowGrid) this.drawCurvedArrows(false, true);
@@ -645,64 +648,9 @@ export class WireEmWebRenderer {
     if (
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
-      this.state.wireShape === WireShape.BAR_MAGNET
+      this.state.wireShape === WireShape.BAR_MAGNET ||
+      this.state.wireShape === WireShape.CAPACITOR
     ) {
-      return;
-    }
-    if (this.state.wireShape === WireShape.CAPACITOR) {
-      const topSign = this.state.chargePolarity.sign;
-      const plates = [
-        { y: CAPACITOR_HALF_GAP, sign: topSign },
-        { y: -CAPACITOR_HALF_GAP, sign: -topSign },
-      ];
-      if (is2D) {
-        gl.disable(gl.CULL_FACE);
-        this.bindLitMesh(this.boxMesh);
-        for (const pl of plates) {
-          setTranslateScale(
-            this.modelMatrix,
-            0,
-            pl.y,
-            0.002,
-            CAPACITOR_RADIUS * 2,
-            CAPACITOR_HALF_THICKNESS * 2,
-            0.02
-          );
-          this.drawLitMesh(
-            this.boxMesh,
-            pl.sign > 0 ? 0.56 : 0.28,
-            0.36,
-            pl.sign > 0 ? 0.40 : 0.62,
-            0.58,
-            0.36
-          );
-        }
-        return;
-      }
-      gl.enable(gl.CULL_FACE);
-      gl.cullFace(gl.FRONT);
-      this.bindLitMesh(this.cylinderMesh);
-      for (const pl of plates) {
-        setTranslateScale(
-          this.modelMatrix,
-          0,
-          pl.y,
-          0,
-          CAPACITOR_RADIUS,
-          CAPACITOR_HALF_THICKNESS * 2,
-          CAPACITOR_RADIUS
-        );
-        this.drawLitMesh(
-          this.cylinderMesh,
-          pl.sign > 0 ? 0.88 : 0.30,
-          0.38,
-          pl.sign > 0 ? 0.44 : 0.90,
-          0.26,
-          0.24
-        );
-      }
-      gl.cullFace(gl.BACK);
-      gl.disable(gl.CULL_FACE);
       return;
     }
     if (this.state.wireShape === WireShape.FLAT_DISK) {
@@ -966,6 +914,52 @@ export class WireEmWebRenderer {
     gl.drawArrays(gl.LINES, 0, this.floorGridMesh.vertexCount);
   }
 
+  drawCapacitorPlates() {
+    const gl = this.gl;
+    const is2D = this.isCutout2D();
+    const topSign = this.state.chargePolarity.sign;
+    const plates = [
+      { y: CAPACITOR_HALF_GAP, sign: topSign },
+      { y: -CAPACITOR_HALF_GAP, sign: -topSign },
+    ];
+    const plateColor = (sign) =>
+      sign > 0 ? [0.88, 0.22, 0.26] : [0.22, 0.42, 0.94];
+
+    gl.disable(gl.CULL_FACE);
+    if (is2D) {
+      this.bindLitMesh(this.boxMesh);
+      for (const pl of plates) {
+        const col = plateColor(pl.sign);
+        setTranslateScale(
+          this.modelMatrix,
+          0,
+          pl.y,
+          0.002,
+          CAPACITOR_RADIUS * 2,
+          CAPACITOR_HALF_THICKNESS * 2,
+          0.025
+        );
+        this.drawLitMesh(this.boxMesh, col[0], col[1], col[2], 1.0, 0.26);
+      }
+      return;
+    }
+
+    this.bindLitMesh(this.cylinderMesh);
+    for (const pl of plates) {
+      const col = plateColor(pl.sign);
+      setTranslateScale(
+        this.modelMatrix,
+        0,
+        pl.y,
+        0,
+        CAPACITOR_RADIUS,
+        CAPACITOR_HALF_THICKNESS * 2,
+        CAPACITOR_RADIUS
+      );
+      this.drawLitMesh(this.cylinderMesh, col[0], col[1], col[2], 1.0, 0.26);
+    }
+  }
+
   drawBarMagnet() {
     const gl = this.gl;
     const dir = this.state.magnetOrientation.sign;
@@ -1030,15 +1024,20 @@ export class WireEmWebRenderer {
 
     if (s.wireShape === WireShape.CAPACITOR) {
       const topSign = s.chargePolarity.sign;
-      const topY = CAPACITOR_HALF_GAP - CAPACITOR_HALF_THICKNESS - 0.03;
-      const botY = -(CAPACITOR_HALF_GAP - CAPACITOR_HALF_THICKNESS - 0.03);
+      const yOffset = CAPACITOR_HALF_THICKNESS + 0.032;
+      const topInner = CAPACITOR_HALF_GAP - yOffset;
+      const topOuter = CAPACITOR_HALF_GAP + yOffset;
+      const botInner = -CAPACITOR_HALF_GAP + yOffset;
+      const botOuter = -CAPACITOR_HALF_GAP - yOffset;
       if (is2D) {
         const countX = 11;
         const spanX = CAPACITOR_RADIUS - 0.16;
         for (let i = 0; i < countX; i++) {
           const x = -spanX + (2 * spanX * i) / (countX - 1);
-          charges.push({ x, y: topY - 0.012, z: 0.025, radius: 0.045, sign: topSign });
-          charges.push({ x, y: botY + 0.012, z: 0.025, radius: 0.045, sign: -topSign });
+          charges.push({ x, y: topInner, z: 0.025, radius: 0.042, sign: topSign });
+          charges.push({ x, y: topOuter, z: 0.025, radius: 0.042, sign: topSign });
+          charges.push({ x, y: botInner, z: 0.025, radius: 0.042, sign: -topSign });
+          charges.push({ x, y: botOuter, z: 0.025, radius: 0.042, sign: -topSign });
         }
         return charges;
       }
@@ -1054,8 +1053,10 @@ export class WireEmWebRenderer {
           const th = (TWO_PI * ai) / ring.n;
           const x = ring.r * Math.cos(th);
           const z = ring.r * Math.sin(th);
-          charges.push({ x, y: topY, z, radius: 0.04, sign: topSign });
-          charges.push({ x, y: botY, z, radius: 0.04, sign: -topSign });
+          charges.push({ x, y: topInner, z, radius: 0.04, sign: topSign });
+          charges.push({ x, y: topOuter, z, radius: 0.04, sign: topSign });
+          charges.push({ x, y: botInner, z, radius: 0.04, sign: -topSign });
+          charges.push({ x, y: botOuter, z, radius: 0.04, sign: -topSign });
         }
       }
       return charges;
