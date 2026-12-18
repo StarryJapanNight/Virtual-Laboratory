@@ -586,12 +586,12 @@ h1 {
 }
 
 .field-toggle.green-toggle.active {
-  background: rgba(34, 197, 94, 0.16);
+  background: linear-gradient(90deg, rgba(20, 112, 56, 0.26) 0%, rgba(36, 204, 97, 0.22) 55%, rgba(133, 255, 148, 0.24) 100%);
   border-color: rgba(74, 222, 128, 0.65);
 }
 
 .field-toggle.cyan-toggle.active {
-  background: rgba(34, 211, 238, 0.16);
+  background: linear-gradient(90deg, rgba(26, 77, 199, 0.26) 0%, rgba(46, 158, 250, 0.22) 55%, rgba(115, 235, 255, 0.24) 100%);
   border-color: rgba(34, 211, 238, 0.65);
 }
 
@@ -642,11 +642,11 @@ h1 {
 }
 
 .green-toggle input:checked + .switch-track {
-  background: var(--green-solid);
+  background: linear-gradient(90deg, #147038 0%, #24cc61 55%, #85ff94 100%);
 }
 
 .cyan-toggle input:checked + .switch-track {
-  background: var(--cyan);
+  background: linear-gradient(90deg, #1a4dc7 0%, #2e9efa 55%, #73ebff 100%);
 }
 
 .equipotential-toggle input:checked + .switch-track {
