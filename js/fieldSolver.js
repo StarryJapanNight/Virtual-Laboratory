@@ -950,7 +950,7 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
 export function buildFlatDiskFieldData(volumeScale = 2.5) {
   const vol = Math.max(1.0, Math.min(2.5, volumeScale));
   const R = FLAT_DISK_RADIUS;
-  const rings = 14;
+  const rings = 16;
   const ringAz = 28;
   const diskSamples = [];
   let sumWeight = 0;
@@ -967,24 +967,12 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
   }
 
   const softSq = 0.028;
-  const scaleE = 4.6;
-  const evalE = (x, y, z) => {
-    let ex = 0, ey = 0, ez = 0;
-    for (let i = 0; i < diskSamples.length; i++) {
-      const p = diskSamples[i];
-      const rx = x - p.x;
-      const ry = y;
-      const rz = z - p.z;
-      const d2 = rx * rx + ry * ry + rz * rz + softSq;
-      const inv = (p.w * scaleE) / (d2 * Math.sqrt(d2));
-      ex += rx * inv;
-      ey += ry * inv;
-      ez += rz * inv;
-    }
-    return { x: ex, y: ey, z: ez, mag: Math.hypot(ex, ey, ez) };
+  const scaleV = 12.0;
+  const smoothstepDisk = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
   };
-
-  const evalV = (x, y, z) => {
+  const evalVRaw = (x, y, z) => {
     let v = 0;
     for (let i = 0; i < diskSamples.length; i++) {
       const p = diskSamples[i];
@@ -993,14 +981,27 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
       const rz = z - p.z;
       v += p.w / Math.sqrt(rx * rx + ry * ry + rz * rz + softSq);
     }
-    return v;
+    return scaleV * v;
+  };
+  const evalV = (x, y, z) => {
+    const rho = Math.hypot(x, z);
+    if (rho < 1e-8) return evalVRaw(0, y, 0);
+    const scale = 0.12 + 0.88 * smoothstepDisk(0.68 * R, 1.15 * R, rho);
+    return evalVRaw(x * scale, y, z * scale);
+  };
+  const evalE = (x, y, z) => {
+    const h = 0.015;
+    const ex = -(evalV(x + h, y, z) - evalV(x - h, y, z)) / (2 * h);
+    const ey = -(evalV(x, y + h, z) - evalV(x, y - h, z)) / (2 * h);
+    const ez = -(evalV(x, y, z + h) - evalV(x, y, z - h)) / (2 * h);
+    return { x: ex, y: ey, z: ez, mag: Math.hypot(ex, ey, ez) };
   };
 
   const insideDisk = (x, y, z) => Math.hypot(x, z) < R + 0.02 && Math.abs(y) < FLAT_DISK_HALF_THICKNESS + 0.02;
 
   const eLines = [];
   const eAz = 12;
-  const seedRadii = [0.16 * R, 0.38 * R, 0.60 * R, 0.80 * R, 0.96 * R];
+  const seedRadii = [0.22 * R, 0.44 * R, 0.66 * R, 0.84 * R, 0.96 * R];
   const maxSteps = Math.round(24 * vol);
   const maxR = Math.max(2.6 * vol, R + 1.8 * vol);
   const maxY = Math.max(2.35 * vol, R * 1.5 * vol);
@@ -1055,7 +1056,7 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
     }
   }
   const vIsoshells = [];
-  const levels = [0.34, 0.50, 0.68, 0.86];
+  const levels = [0.40, 0.56, 0.72, 0.88];
   levels.forEach((frac, idx) => {
     const contourSegs = extractContourSegments(vGrid, rVals, yVals, maxV * frac);
     if (contourSegs.length > 0) {
