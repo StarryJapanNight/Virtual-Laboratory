@@ -356,11 +356,12 @@ function syncUiFromState(rendererExtra = null) {
   speedReadout.textContent = `${speedPrefix}${state.chargeSpeed.toFixed(1)} m/s  ${speedDir}`;
   sliderSpeed.value = String(state.chargeSpeed);
 
-  const currentDir = state.wireShape === WireShape.STRAIGHT
-    ? (state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : 'Off')
-    : (state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : 'Off');
-  const signPrefix = state.currentAmps >= 0 ? '+' : '';
-  currentReadout.textContent = `${signPrefix}${state.currentAmps.toFixed(1)} A  ${currentDir}`;
+  if (Math.abs(state.currentAmps) < 0.05) {
+    currentReadout.textContent = '0.0 A';
+  } else {
+    const signPrefix = state.currentAmps > 0 ? '+' : '';
+    currentReadout.textContent = `${signPrefix}${state.currentAmps.toFixed(1)} A`;
+  }
   sliderCurrent.value = String(state.currentAmps);
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
@@ -921,11 +922,6 @@ document.querySelectorAll('.efield-dir-btn').forEach((btn) => {
 
 sliderCurrent.addEventListener('input', () => {
   state.currentAmps = Math.round(parseFloat(sliderCurrent.value) * 10) / 10;
-  syncUiFromState();
-});
-
-document.getElementById('btn-zero').addEventListener('click', () => {
-  state.currentAmps = 0;
   syncUiFromState();
 });
 
