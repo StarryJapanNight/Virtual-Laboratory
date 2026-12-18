@@ -11,7 +11,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=20';
+} from './fieldSolver.js?v=21';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -52,7 +52,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=8';
+} from './physics.js?v=9';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -914,7 +914,7 @@ export class WireEmWebRenderer {
     if (s.wireShape === WireShape.FLAT_DISK) {
       const sign = s.chargePolarity.sign;
       if (is2D) {
-        const countX = 9;
+        const countX = 13;
         const spanX = FLAT_DISK_RADIUS - 0.16;
         const yOff = FLAT_DISK_HALF_THICKNESS + 0.042;
         for (let i = 0; i < countX; i++) {
@@ -926,9 +926,10 @@ export class WireEmWebRenderer {
       }
       const rings = [
         { r: 0, n: 1 },
-        { r: 0.45, n: 6 },
-        { r: 0.9, n: 12 },
-        { r: 1.3, n: 16 },
+        { r: 0.25 * FLAT_DISK_RADIUS, n: 6 },
+        { r: 0.50 * FLAT_DISK_RADIUS, n: 12 },
+        { r: 0.72 * FLAT_DISK_RADIUS, n: 18 },
+        { r: 0.92 * FLAT_DISK_RADIUS, n: 24 },
       ];
       const yOff = FLAT_DISK_HALF_THICKNESS + 0.03;
       for (const ring of rings) {

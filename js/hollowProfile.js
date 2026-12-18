@@ -1,4 +1,4 @@
-import { computeShellSurfaceCharges, evaluateConcentricSpheres } from './physics.js?v=8';
+import { computeShellSurfaceCharges, evaluateConcentricSpheres } from './physics.js?v=9';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

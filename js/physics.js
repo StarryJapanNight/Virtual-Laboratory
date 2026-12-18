@@ -25,7 +25,7 @@ export const WireShape = {
   TWO_CHARGES: 'TWO_CHARGES',
 };
 
-export const FLAT_DISK_RADIUS = 1.45;
+export const FLAT_DISK_RADIUS = 2.175;
 export const FLAT_DISK_HALF_THICKNESS = 0.045;
 
 export const CONCENTRIC_SHELLS = [

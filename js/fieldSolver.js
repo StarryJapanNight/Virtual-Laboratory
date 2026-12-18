@@ -1,4 +1,4 @@
-import { FLAT_DISK_HALF_THICKNESS, FLAT_DISK_RADIUS, TWO_PI, WireShape } from './physics.js?v=8';
+import { FLAT_DISK_HALF_THICKNESS, FLAT_DISK_RADIUS, TWO_PI, WireShape } from './physics.js?v=9';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -950,8 +950,8 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
 export function buildFlatDiskFieldData(volumeScale = 2.5) {
   const vol = Math.max(1.0, Math.min(2.5, volumeScale));
   const R = FLAT_DISK_RADIUS;
-  const rings = 10;
-  const ringAz = 24;
+  const rings = 14;
+  const ringAz = 28;
   const diskSamples = [];
   let sumWeight = 0;
   for (let ri = 0; ri < rings; ri++) {
@@ -1000,10 +1000,10 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
 
   const eLines = [];
   const eAz = 12;
-  const seedRadii = [0.24, 0.58, 0.92, 1.22, 1.40];
+  const seedRadii = [0.16 * R, 0.38 * R, 0.60 * R, 0.80 * R, 0.96 * R];
   const maxSteps = Math.round(24 * vol);
-  const maxR = 2.6 * vol;
-  const maxY = 2.35 * vol;
+  const maxR = Math.max(2.6 * vol, R + 1.8 * vol);
+  const maxY = Math.max(2.35 * vol, R * 1.5 * vol);
 
   for (const rs of seedRadii) {
     for (let ai = 0; ai < eAz; ai++) {
@@ -1039,10 +1039,10 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
 
   normalizeFieldLines(eLines);
 
-  const nr = 38;
-  const ny = 48;
-  const rMax = 3.2;
-  const yMax = 3.1;
+  const nr = 44;
+  const ny = 52;
+  const rMax = Math.max(3.2, R * 1.9);
+  const yMax = Math.max(3.1, R * 1.75);
   const rVals = Array.from({ length: nr }, (_, i) => (rMax * i) / (nr - 1));
   const yVals = Array.from({ length: ny }, (_, j) => -yMax + (2 * yMax * j) / (ny - 1));
   const vGrid = new Float32Array(nr * ny);
