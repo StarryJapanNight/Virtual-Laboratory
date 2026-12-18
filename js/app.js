@@ -707,7 +707,7 @@ function applyShapeDefaults(targetShape, resetAll = false) {
     state.chargePolarity = ChargePolarity.POSITIVE;
     state.showElectricField = true;
     state.showMagneticField = false;
-    state.showEquipotentials = true;
+    state.showEquipotentials = false;
   } else if (targetShape === WireShape.TWO_CHARGES) {
     state.showElectricField = true;
     state.showMagneticField = false;
