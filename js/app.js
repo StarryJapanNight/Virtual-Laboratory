@@ -194,6 +194,7 @@ renderStaticMathElements();
 const readoutB = document.getElementById('readout-b');
 const readoutE = document.getElementById('readout-e');
 const readoutV = document.getElementById('readout-v');
+const readoutGyro = document.getElementById('readout-gyro');
 const readoutCarriers = document.getElementById('readout-carriers');
 
 const STATIC_NO_B_SHAPES = new Set([
@@ -460,12 +461,22 @@ function syncUiFromState(rendererExtra = null) {
 
   readoutB.classList.toggle('hidden', isStaticNoB || isUniformField);
   readoutE.classList.toggle('hidden', isMagneticBottle);
+  readoutGyro.classList.toggle('hidden', !isDropShape);
   readoutCarriers.classList.toggle('hidden', isUniformField);
+
+  if (isDropShape) {
+    renderFormulaLine(
+      readoutGyro,
+      'r_g = \\dfrac{m v_\\perp}{|q|\\,|\\vec{B}|},\\;\\; \\omega_g = \\dfrac{|q|\\,|\\vec{B}|}{m}',
+      '(gyro-rotation)',
+      'r_g = m v_⊥ / (|q| |B|), ω_g = |q| |B| / m  (gyro-rotation)'
+    );
+  }
 
   if (state.wireShape === WireShape.UNIFORM_FIELD) {
     renderFormulaLine(
       readoutE,
-      '\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v} \\times \\mathbf{B})',
+      '\\vec{F} = q(\\vec{E} + \\vec{v} \\times \\vec{B})',
       '',
       'F = q(E + v × B)'
     );
@@ -474,23 +485,23 @@ function syncUiFromState(rendererExtra = null) {
       if (state.wireShape === WireShape.MAGNETIC_BOTTLE) {
         renderFormulaLine(
           readoutB,
-          '\\mathbf{B} = \\mathbf{B}_{\\text{top}} + \\mathbf{B}_{\\text{bot}}',
+          '\\vec{B} = \\vec{B}_{\\text{top}} + \\vec{B}_{\\text{bot}}',
           '(magnetic mirror trap · strongest at ends)',
           'B = B_top + B_bot  (magnetic mirror trap)'
         );
       } else {
         renderFormulaLine(
           readoutB,
-          '\\mathbf{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{3(\\mathbf{m}\\cdot\\hat{\\mathbf{r}})\\hat{\\mathbf{r}} - \\mathbf{m}}{r^3}',
+          '\\vec{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{3(\\vec{m}\\cdot\\hat{r})\\hat{r} - \\vec{m}}{r^3}',
           `(${state.magnetOrientation.label})`,
           `B = (μ₀/4π)(3(m·r̂)r̂ − m)/r³  (${state.magnetOrientation.label})`
         );
       }
     } else {
-      renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(B-Field toggled off for test charge)', 'B = 0  (B-Field toggled off for test charge)');
+      renderFormulaLine(readoutB, '\\vec{B} = 0', '(B-Field toggled off for test charge)', 'B = 0  (B-Field toggled off for test charge)');
     }
     if (state.wireShape === WireShape.BAR_MAGNET) {
-      renderFormulaLine(readoutE, '\\mathbf{E} = 0', '(pure magnetic dipole field)', 'E = 0  (pure magnetic dipole field)');
+      renderFormulaLine(readoutE, '\\vec{E} = 0', '(pure magnetic dipole field)', 'E = 0  (pure magnetic dipole field)');
     }
     const telem = renderer.getLatestParticleTelemetry();
     if (telem) {
@@ -513,9 +524,9 @@ function syncUiFromState(rendererExtra = null) {
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'away from disk' : 'toward disk';
     renderFormulaLine(
       readoutE,
-      'E = \\dfrac{\\sigma}{2\\varepsilon_0}',
+      '\\vec{E} = \\dfrac{\\sigma}{2\\varepsilon_0}\\,\\hat{n}',
       `(${eDir})`,
-      `E = σ / (2ε₀)  (${eDir})`
+      `E = (σ / 2ε₀) n̂  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -529,9 +540,9 @@ function syncUiFromState(rendererExtra = null) {
     const eDir = isPosTop ? 'downward ↓ −Y' : 'upward ↑ +Y';
     renderFormulaLine(
       readoutE,
-      'E = \\dfrac{\\sigma}{\\varepsilon_0} = \\dfrac{\\Delta V}{d}',
+      '\\vec{E} = \\dfrac{\\sigma}{\\varepsilon_0}\\,\\hat{n} = \\dfrac{\\Delta V}{d}\\,\\hat{n}',
       `(${eDir}; uniform between plates)`,
-      `E = σ/ε₀ = ΔV/d  (${eDir})`
+      `E = (σ/ε₀) n̂ = (ΔV/d) n̂  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -545,9 +556,9 @@ function syncUiFromState(rendererExtra = null) {
     const eDir = isPosInner ? 'radially outward' : 'radially inward';
     renderFormulaLine(
       readoutE,
-      'E(r) = \\dfrac{\\lambda}{2\\pi\\varepsilon_0 r} = \\dfrac{Q}{2\\pi\\varepsilon_0 L\\,r}',
+      '\\vec{E}(r) = \\dfrac{\\lambda}{2\\pi\\varepsilon_0 r}\\,\\hat{r} = \\dfrac{Q}{2\\pi\\varepsilon_0 L\\,r}\\,\\hat{r}',
       `(${eDir}, a < r < b; 0 outside)`,
-      `E(r) = λ / (2πε₀ r) = Q / (2πε₀ L r)  (${eDir}, a<r<b)`
+      `E(r) = (λ / 2πε₀r) r̂ = (Q / 2πε₀Lr) r̂  (${eDir}, a<r<b)`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -566,9 +577,9 @@ function syncUiFromState(rendererExtra = null) {
     const qSummary = qSlice.map((q, i) => `q_${i + 1} = ${q > 0 ? `+${q}` : q}`).join(',\\; ');
     renderFormulaLine(
       readoutE,
-      'E = \\dfrac{1}{4\\pi\\varepsilon_0} \\dfrac{Q_{\\text{enc}}(r)}{r^2}',
+      '\\vec{E}(r) = \\dfrac{1}{4\\pi\\varepsilon_0} \\dfrac{Q_{\\text{enc}}(r)}{r^2}\\,\\hat{r}',
       `(r < R₁: 0 · regions: ${encLabels.join(' → ')})`,
-      `E = Q_enc(r) / (4πε₀ r²)  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`
+      `E(r) = Q_enc(r) r̂ / (4πε₀ r²)  (r<R₁: 0 · regions: ${encLabels.join(' → ')})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -579,7 +590,7 @@ function syncUiFromState(rendererExtra = null) {
   } else if (state.wireShape === WireShape.TWO_CHARGES) {
     renderFormulaLine(
       readoutE,
-      '\\mathbf{E} = \\dfrac{1}{4\\pi\\varepsilon_0} \\sum \\dfrac{q_i\\,\\hat{\\mathbf{r}}_i}{r_i^2}',
+      '\\vec{E} = \\dfrac{1}{4\\pi\\varepsilon_0} \\sum \\dfrac{q_i\\,\\hat{r}_i}{r_i^2}',
       `(${state.twoChargePair.label})`,
       `E = Σ q_i r̂_i / (4πε₀ r_i²)  (${state.twoChargePair.label})`
     );
@@ -600,18 +611,18 @@ function syncUiFromState(rendererExtra = null) {
     if (isMoving) {
       renderFormulaLine(
         readoutB,
-        'B = \\dfrac{\\mu_0}{4\\pi}\\dfrac{|qv|\\sin\\theta}{R^2}',
+        '\\vec{B} = \\dfrac{\\mu_0}{4\\pi}\\dfrac{q\\,\\vec{v}\\times\\hat{r}}{r^2}',
         `(${bLoopDir})`,
-        `B = (μ₀/4π)|qv|sinθ / R²  (${bLoopDir})`
+        `B = (μ₀/4π)(q v × r̂) / r²  (${bLoopDir})`
       );
     } else {
-      renderFormulaLine(readoutB, 'B = 0', '(v = 0, stationary charge)', 'B = 0  (v = 0, stationary charge)');
+      renderFormulaLine(readoutB, '\\vec{B} = 0', '(v = 0, stationary charge)', 'B = 0  (v = 0, stationary charge)');
     }
     renderFormulaLine(
       readoutE,
-      'E = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{|q|}{r^2}',
+      '\\vec{E} = \\dfrac{1}{4\\pi\\varepsilon_0}\\dfrac{q\\,\\hat{r}}{r^2}',
       `(${eDir})`,
-      `E = |q| / (4πε₀ r²)  (${eDir})`
+      `E = q r̂ / (4πε₀ r²)  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -624,15 +635,15 @@ function syncUiFromState(rendererExtra = null) {
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'outward' : 'inward';
     renderFormulaLine(
       readoutB,
-      'B = \\dfrac{\\mu_0 |I|}{2\\pi r}',
+      '\\vec{B} = \\dfrac{\\mu_0 I}{2\\pi r}\\,\\hat{\\phi}',
       '(Right-Hand Rule)',
-      'B = μ₀|I| / (2πr)  (Right-Hand Rule)'
+      'B = (μ₀I / 2πr) φ̂  (Right-Hand Rule)'
     );
     renderFormulaLine(
       readoutE,
-      'E_r = \\dfrac{|\\lambda|}{2\\pi\\varepsilon_0 r}',
+      '\\vec{E} = \\dfrac{\\lambda}{2\\pi\\varepsilon_0 r}\\,\\hat{r}',
       `(${eDir})`,
-      `E_r = |λ| / (2πε₀r)  (${eDir})`
+      `E = (λ / 2πε₀r) r̂  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
@@ -645,13 +656,13 @@ function syncUiFromState(rendererExtra = null) {
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
     renderFormulaLine(
       readoutB,
-      'B_{\\text{center}} = \\dfrac{\\mu_0 |I|}{2R}',
+      '\\vec{B}_{\\text{center}} = \\dfrac{\\mu_0 I}{2R}\\,\\hat{y}',
       `(${bAxisDir})`,
-      `B_center = μ₀|I| / (2R)  (${bAxisDir})`
+      `B_center = (μ₀I / 2R) ŷ  (${bAxisDir})`
     );
     renderFormulaLine(
       readoutE,
-      '\\mathbf{E}',
+      '\\vec{E}',
       `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`,
       `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} charged loop`
     );
@@ -666,13 +677,13 @@ function syncUiFromState(rendererExtra = null) {
     const bDir = state.currentAmps > 0.05 ? 'CCW' : state.currentAmps < -0.05 ? 'CW' : '0';
     renderFormulaLine(
       readoutB,
-      'B_{\\text{core}} = \\dfrac{\\mu_0 N |I|}{2\\pi R}',
+      '\\vec{B}_{\\text{core}} = \\dfrac{\\mu_0 N I}{2\\pi R}\\,\\hat{\\phi}',
       `(${bDir})`,
-      `B_core = μ₀N|I| / (2πR)  (${bDir})`
+      `B_core = (μ₀NI / 2πR) φ̂  (${bDir})`
     );
     renderFormulaLine(
       readoutE,
-      '\\mathbf{E}',
+      '\\vec{E}',
       `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`,
       `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} toroid turns`
     );
@@ -687,13 +698,13 @@ function syncUiFromState(rendererExtra = null) {
     const bAxisDir = state.currentAmps > 0.05 ? '↑ +Y' : state.currentAmps < -0.05 ? '↓ -Y' : '0';
     renderFormulaLine(
       readoutB,
-      'B_{\\text{core}} \\approx \\mu_0 n |I|',
+      '\\vec{B}_{\\text{core}} \\approx \\mu_0 n I\\,\\hat{y}',
       `(${bAxisDir})`,
-      `B_core ≈ μ₀n|I|  (${bAxisDir})`
+      `B_core ≈ μ₀nI ŷ  (${bAxisDir})`
     );
     renderFormulaLine(
       readoutE,
-      '\\mathbf{E}',
+      '\\vec{E}',
       `flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`,
       `E flows ${state.chargePolarity.id === 'POSITIVE' ? 'outward from' : 'inward to'} solenoid turns`
     );
