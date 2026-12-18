@@ -1,4 +1,4 @@
-import { TWO_PI } from './physics.js?v=10';
+import { TWO_PI } from './physics.js?v=11';
 
 function addVertex(out, x, y, z, nx, ny, nz) {
   out.push(x, y, z, nx, ny, nz);
@@ -357,6 +357,23 @@ export function buildBoxMesh(gl) {
     addTri(out, a[0], a[1], a[2], nx, ny, nz, c[0], c[1], c[2], nx, ny, nz, d[0], d[1], d[2], nx, ny, nz);
   }
   return uploadVbo(gl, out, 6);
+}
+
+export function buildWireframeBoxMesh(gl) {
+  const out = [];
+  const x = 0.5, y = 0.5, z = 0.5;
+  for (const sx of [-x, x]) {
+    for (const sz of [-z, z]) {
+      out.push(sx, -y, sz, sx, y, sz);
+    }
+  }
+  for (const sy of [-y, y]) {
+    out.push(-x, sy, -z, x, sy, -z);
+    out.push(x, sy, -z, x, sy, z);
+    out.push(x, sy, z, -x, sy, z);
+    out.push(-x, sy, z, -x, sy, -z);
+  }
+  return uploadVbo(gl, out, 3);
 }
 
 export function buildFloorGrid(gl, halfExtent = 2.2, step = 0.55, yLevel = -2.25) {

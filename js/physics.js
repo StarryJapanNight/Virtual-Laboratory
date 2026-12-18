@@ -29,7 +29,8 @@ export const WireShape = {
 export const FLAT_DISK_RADIUS = 2.175;
 export const FLAT_DISK_HALF_THICKNESS = 0.045;
 
-export const CAPACITOR_RADIUS = 1.95;
+export const CAPACITOR_HALF_WIDTH = 1.95;
+export const CAPACITOR_HALF_DEPTH = 1.25;
 export const CAPACITOR_HALF_GAP = 0.72;
 export const CAPACITOR_HALF_THICKNESS = 0.045;
 

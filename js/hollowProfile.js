@@ -3,7 +3,7 @@ import {
   CAPACITOR_HALF_THICKNESS,
   computeShellSurfaceCharges,
   evaluateConcentricSpheres,
-} from './physics.js?v=10';
+} from './physics.js?v=11';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

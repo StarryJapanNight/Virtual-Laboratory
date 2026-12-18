@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js?v=10';
+import { WireShape } from './physics.js?v=11';
 
 export const SHAPE_OPTIONS = [
   {

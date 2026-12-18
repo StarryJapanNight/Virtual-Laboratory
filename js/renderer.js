@@ -12,7 +12,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=25';
+} from './fieldSolver.js?v=26';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -27,16 +27,18 @@ import {
   buildSphereMesh,
   buildTorusRingMesh,
   buildTubeMeshFromPath,
+  buildWireframeBoxMesh,
   buildWireframeCylinderMesh,
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=8';
+} from './meshes.js?v=10';
 import {
   CameraPreset,
+  CAPACITOR_HALF_DEPTH,
   CAPACITOR_HALF_GAP,
   CAPACITOR_HALF_THICKNESS,
-  CAPACITOR_RADIUS,
+  CAPACITOR_HALF_WIDTH,
   ChargePolarity,
   circlePoint,
   circleTangent,
@@ -56,7 +58,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=10';
+} from './physics.js?v=11';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -284,18 +286,19 @@ export class WireEmWebRenderer {
       false,
       0.008
     );
-    const capR = CAPACITOR_RADIUS;
+    const capW = CAPACITOR_HALF_WIDTH;
     const capH = CAPACITOR_HALF_THICKNESS;
     this.capacitorPlate2DOutlineMesh = buildContourLineMeshXY(
       gl,
       [
-        { r0: 0, y0: capH, r1: capR, y1: capH },
-        { r0: 0, y0: -capH, r1: capR, y1: -capH },
-        { r0: capR, y0: -capH, r1: capR, y1: capH },
+        { r0: 0, y0: capH, r1: capW, y1: capH },
+        { r0: 0, y0: -capH, r1: capW, y1: -capH },
+        { r0: capW, y0: -capH, r1: capW, y1: capH },
       ],
       false,
       0.008
     );
+    this.wireframeBoxMesh = buildWireframeBoxMesh(gl);
     this.sphereMesh = buildSphereMesh(gl);
     this.hiSphereMesh = buildSphereMesh(gl, 20, 32);
     this.floorGridMesh = buildFloorGrid(gl);
@@ -792,25 +795,23 @@ export class WireEmWebRenderer {
         }
         return;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.unitCircleLineMesh.vbo);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.wireframeBoxMesh.vbo);
       gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
       gl.lineWidth(1.5);
       for (const pl of plates) {
-        gl.uniform4f(this.lineShader.uColor, pl.col[0], pl.col[1], pl.col[2], 0.58);
-        for (const dy of [-CAPACITOR_HALF_THICKNESS, CAPACITOR_HALF_THICKNESS]) {
-          setRotateXMinus90Scale(
-            this.modelMatrix,
-            0,
-            pl.y + dy,
-            0,
-            CAPACITOR_RADIUS,
-            CAPACITOR_RADIUS,
-            1
-          );
-          multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
-          gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
-          gl.drawArrays(gl.LINES, 0, this.unitCircleLineMesh.vertexCount);
-        }
+        setTranslateScale(
+          this.modelMatrix,
+          0,
+          pl.y,
+          0,
+          CAPACITOR_HALF_WIDTH * 2,
+          CAPACITOR_HALF_THICKNESS * 2,
+          CAPACITOR_HALF_DEPTH * 2
+        );
+        multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
+        gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
+        gl.uniform4f(this.lineShader.uColor, pl.col[0], pl.col[1], pl.col[2], 0.72);
+        gl.drawArrays(gl.LINES, 0, this.wireframeBoxMesh.vertexCount);
       }
       return;
     }
@@ -926,37 +927,19 @@ export class WireEmWebRenderer {
       sign > 0 ? [0.88, 0.22, 0.26] : [0.22, 0.42, 0.94];
 
     gl.disable(gl.CULL_FACE);
-    if (is2D) {
-      this.bindLitMesh(this.boxMesh);
-      for (const pl of plates) {
-        const col = plateColor(pl.sign);
-        setTranslateScale(
-          this.modelMatrix,
-          0,
-          pl.y,
-          0.002,
-          CAPACITOR_RADIUS * 2,
-          CAPACITOR_HALF_THICKNESS * 2,
-          0.025
-        );
-        this.drawLitMesh(this.boxMesh, col[0], col[1], col[2], 1.0, 0.26);
-      }
-      return;
-    }
-
-    this.bindLitMesh(this.cylinderMesh);
+    this.bindLitMesh(this.boxMesh);
     for (const pl of plates) {
       const col = plateColor(pl.sign);
       setTranslateScale(
         this.modelMatrix,
         0,
         pl.y,
-        0,
-        CAPACITOR_RADIUS,
+        is2D ? 0.002 : 0,
+        CAPACITOR_HALF_WIDTH * 2,
         CAPACITOR_HALF_THICKNESS * 2,
-        CAPACITOR_RADIUS
+        is2D ? 0.025 : CAPACITOR_HALF_DEPTH * 2
       );
-      this.drawLitMesh(this.cylinderMesh, col[0], col[1], col[2], 1.0, 0.26);
+      this.drawLitMesh(this.boxMesh, col[0], col[1], col[2], 1.0, 0.26);
     }
   }
 
@@ -1031,7 +1014,7 @@ export class WireEmWebRenderer {
       const botOuter = -CAPACITOR_HALF_GAP - yOffset;
       if (is2D) {
         const countX = 11;
-        const spanX = CAPACITOR_RADIUS - 0.16;
+        const spanX = CAPACITOR_HALF_WIDTH - 0.16;
         for (let i = 0; i < countX; i++) {
           const x = -spanX + (2 * spanX * i) / (countX - 1);
           charges.push({ x, y: topInner, z: 0.025, radius: 0.042, sign: topSign });
@@ -1041,18 +1024,14 @@ export class WireEmWebRenderer {
         }
         return charges;
       }
-      const rings = [
-        { r: 0, n: 1 },
-        { r: 0.25 * CAPACITOR_RADIUS, n: 6 },
-        { r: 0.50 * CAPACITOR_RADIUS, n: 12 },
-        { r: 0.72 * CAPACITOR_RADIUS, n: 18 },
-        { r: 0.92 * CAPACITOR_RADIUS, n: 24 },
-      ];
-      for (const ring of rings) {
-        for (let ai = 0; ai < ring.n; ai++) {
-          const th = (TWO_PI * ai) / ring.n;
-          const x = ring.r * Math.cos(th);
-          const z = ring.r * Math.sin(th);
+      const countX = 7;
+      const countZ = 5;
+      const spanX = CAPACITOR_HALF_WIDTH * 0.86;
+      const spanZ = CAPACITOR_HALF_DEPTH * 0.84;
+      for (let ix = 0; ix < countX; ix++) {
+        const x = -spanX + (2 * spanX * ix) / (countX - 1);
+        for (let iz = 0; iz < countZ; iz++) {
+          const z = -spanZ + (2 * spanZ * iz) / (countZ - 1);
           charges.push({ x, y: topInner, z, radius: 0.04, sign: topSign });
           charges.push({ x, y: topOuter, z, radius: 0.04, sign: topSign });
           charges.push({ x, y: botInner, z, radius: 0.04, sign: -topSign });
@@ -1859,11 +1838,35 @@ export class WireEmWebRenderer {
   }
 
   drawCurvedIsosurfaces(isMagnetic, alphaScale, isEquipotential = false) {
+    const gl = this.gl;
+    if (isEquipotential && this.state.wireShape === WireShape.CAPACITOR) {
+      const vSign = this.state.chargePolarity.sign;
+      const W = CAPACITOR_HALF_WIDTH;
+      const D = CAPACITOR_HALF_DEPTH;
+      const g = CAPACITOR_HALF_GAP;
+      const layers = [
+        { y: g, w: 2 * (W + 0.22), h: 0.34, d: 2 * (D + 0.22), s: 0.66 },
+        { y: g * 0.48, w: 2 * (W + 0.24), h: 0.014, d: 2 * (D + 0.24), s: 0.33 },
+        { y: 0, w: 2 * (W + 0.30), h: 0.014, d: 2 * (D + 0.30), s: 0 },
+        { y: -g * 0.48, w: 2 * (W + 0.24), h: 0.014, d: 2 * (D + 0.24), s: -0.33 },
+        { y: -g, w: 2 * (W + 0.22), h: 0.34, d: 2 * (D + 0.22), s: -0.66 },
+      ];
+      gl.disable(gl.CULL_FACE);
+      this.bindLitMesh(this.boxMesh);
+      for (const layer of layers) {
+        const sVal = vSign * layer.s;
+        equipotentialColor(sVal, this.tmpRgb);
+        const absS = Math.abs(sVal);
+        const alpha = Math.max(0.10, Math.min(0.24, (absS < 0.06 ? 0.16 : 0.11 + 0.12 * absS) * alphaScale));
+        setTranslateScale(this.modelMatrix, 0, layer.y, 0, layer.w, layer.h, layer.d);
+        this.drawLitMesh(this.boxMesh, this.tmpRgb[0], this.tmpRgb[1], this.tmpRgb[2], alpha, 0.28 * Math.max(0.35, absS));
+      }
+      return;
+    }
     if (!this.curvedCache) return;
     const surfaces = isEquipotential
       ? this.curvedCache.vIsosurfaces
       : (isMagnetic ? this.curvedCache.bIsosurfaces : this.curvedCache.eIsosurfaces);
-    const gl = this.gl;
     gl.disable(gl.CULL_FACE);
     if (this.state.wireShape === WireShape.TWO_CHARGES) {
       setRotateZMinus90(this.modelMatrix);

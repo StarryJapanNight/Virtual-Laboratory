@@ -1,12 +1,13 @@
 import {
+  CAPACITOR_HALF_DEPTH,
   CAPACITOR_HALF_GAP,
   CAPACITOR_HALF_THICKNESS,
-  CAPACITOR_RADIUS,
+  CAPACITOR_HALF_WIDTH,
   FLAT_DISK_HALF_THICKNESS,
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=10';
+} from './physics.js?v=11';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1077,22 +1078,19 @@ export function buildFlatDiskFieldData(volumeScale = 2.5) {
 
 export function buildCapacitorFieldData(volumeScale = 2.5) {
   const vol = Math.max(1.0, Math.min(2.5, volumeScale));
-  const R = CAPACITOR_RADIUS;
+  const W = CAPACITOR_HALF_WIDTH;
+  const D = CAPACITOR_HALF_DEPTH;
   const halfGap = CAPACITOR_HALF_GAP;
   const halfT = CAPACITOR_HALF_THICKNESS;
-  const rings = 16;
-  const ringAz = 28;
+  const nx = 18;
+  const nz = 12;
   const diskSamples = [];
-  let sumWeight = 0;
-  for (let ri = 0; ri < rings; ri++) {
-    sumWeight += (ri + 0.5) / rings;
-  }
-  for (let ri = 0; ri < rings; ri++) {
-    const r = (R * (ri + 0.5)) / rings;
-    const w = ((ri + 0.5) / rings / sumWeight) / ringAz;
-    for (let ai = 0; ai < ringAz; ai++) {
-      const th = (TWO_PI * ai) / ringAz;
-      diskSamples.push({ x: r * Math.cos(th), z: -r * Math.sin(th), w });
+  const wCell = 1.0 / (nx * nz);
+  for (let ix = 0; ix < nx; ix++) {
+    const px = -W + (2 * W * (ix + 0.5)) / nx;
+    for (let iz = 0; iz < nz; iz++) {
+      const pz = -D + (2 * D * (iz + 0.5)) / nz;
+      diskSamples.push({ x: px, z: pz, w: wCell });
     }
   }
 
@@ -1113,11 +1111,11 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
     return v;
   };
   const evalV = (x, y, z) => {
-    const rho = Math.hypot(x, z);
-    const scale = rho < 1e-8 ? 0.12 : 0.12 + 0.88 * smoothstepDisk(0.75 * R, 1.15 * R, rho);
-    const sx = rho < 1e-8 ? 0 : x * scale;
-    const sz = rho < 1e-8 ? 0 : z * scale;
-    return scaleV * (evalDiskVRaw(sx, y - halfGap, sz) - evalDiskVRaw(sx, y + halfGap, sz));
+    const ux = Math.abs(x) / W;
+    const uz = Math.abs(z) / D;
+    const up = Math.pow(Math.pow(ux, 6) + Math.pow(uz, 6), 1 / 6);
+    const scale = up < 1e-8 ? 0.12 : 0.12 + 0.88 * smoothstepDisk(0.75, 1.15, up);
+    return scaleV * (evalDiskVRaw(x * scale, y - halfGap, z * scale) - evalDiskVRaw(x * scale, y + halfGap, z * scale));
   };
   const evalE = (x, y, z) => {
     const h = 0.015;
@@ -1128,63 +1126,65 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
   };
 
   const insidePlates = (x, y, z) =>
-    Math.hypot(x, z) < R + 0.08 &&
+    Math.abs(x) < W + 0.08 &&
+    Math.abs(z) < D + 0.08 &&
     (Math.abs(y - halfGap) < halfT + 0.036 || Math.abs(y + halfGap) < halfT + 0.036);
 
   const eLines = [];
-  const eAz = 12;
   const maxSteps = 90;
-  const maxR = Math.max(3.8, R * 2.0) + 1.2 * vol;
-  const maxY = Math.max(3.2, R * 1.65) + 1.0 * vol;
+  const maxR = Math.max(3.8, W * 2.0) + 1.2 * vol;
+  const maxY = Math.max(3.2, W * 1.65) + 1.0 * vol;
 
-  // Central axis line cleanly downward from top (+) plate to bottom (-) plate
-  const centerPts = integrateStreamline(
-    { x: 0, y: halfGap - halfT - 0.03, z: 0 },
-    evalE,
-    0.075,
-    maxSteps,
-    maxR,
-    maxY,
-    [],
-    0,
-    false,
-    insidePlates
-  );
-  if (centerPts.length >= 4) {
-    eLines.push({ pts: centerPts, closed: false, totalLen: annotateArcLengths(centerPts), inPlane2D: true });
-  }
-
-  // Interior gap field lines (nearly uniform perpendicular inside, gentle fringe near rim)
-  const gapRadii = [0.24 * R, 0.48 * R, 0.72 * R, 0.93 * R];
-  for (const rs of gapRadii) {
-    for (let ai = 0; ai < eAz; ai++) {
-      const phi = (TWO_PI * ai) / eAz;
-      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
-      const seed = {
-        x: rs * Math.cos(phi),
-        y: halfGap - halfT - 0.03,
-        z: -rs * Math.sin(phi),
-      };
+  // Interior gap rectangular grid lines (uniform vertical in core, gentle fringe near edges)
+  const xGapFracs = [-0.93, -0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72, 0.93];
+  const zGapFracs = [-0.68, 0, 0.68];
+  for (const xf of xGapFracs) {
+    for (const zf of zGapFracs) {
+      const inPlane2D = zf === 0;
+      const seed = { x: xf * W, y: halfGap - halfT - 0.03, z: zf * D };
       const pts = integrateStreamline(seed, evalE, 0.075, maxSteps, maxR, maxY, [], 0, false, insidePlates);
       if (pts.length >= 4) {
         eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
       }
     }
   }
-
-  // Outer rim edge fringing arcs curving around sides from top (+) to bottom (-) plate
-  const rimSeeds = [
-    { r: R + 0.09, y: halfGap },
-    { r: R - 0.02, y: halfGap + halfT + 0.042 },
-  ];
-  for (const rs of rimSeeds) {
-    for (let ai = 0; ai < eAz; ai++) {
-      const phi = (TWO_PI * ai) / eAz;
-      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
-      const seed = { x: rs.r * Math.cos(phi), y: rs.y, z: -rs.r * Math.sin(phi) };
-      const pts = integrateStreamline(seed, evalE, 0.08, maxSteps, maxR, maxY, [], 0, false, insidePlates);
+  for (const zf of [-0.90, 0.90]) {
+    for (const xf of [-0.48, 0, 0.48]) {
+      const seed = { x: xf * W, y: halfGap - halfT - 0.03, z: zf * D };
+      const pts = integrateStreamline(seed, evalE, 0.075, maxSteps, maxR, maxY, [], 0, false, insidePlates);
       if (pts.length >= 4) {
-        eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+        eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D: false });
+      }
+    }
+  }
+
+  // Outer rim edge fringing arcs curving around all 4 rectangular plate edges
+  for (const sx of [-1, 1]) {
+    for (const zf of [-0.68, 0, 0.68]) {
+      const inPlane2D = zf === 0;
+      const edgeSeeds = [
+        { x: sx * (W + 0.09), y: halfGap, z: zf * D },
+        { x: sx * (W - 0.02), y: halfGap + halfT + 0.042, z: zf * D },
+      ];
+      for (const seed of edgeSeeds) {
+        const pts = integrateStreamline(seed, evalE, 0.08, maxSteps, maxR, maxY, [], 0, false, insidePlates);
+        if (pts.length >= 4) {
+          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+        }
+      }
+    }
+  }
+  for (const sz of [-1, 1]) {
+    for (const xf of [-0.52, 0, 0.52]) {
+      const edgeSeeds = [
+        { x: xf * W, y: halfGap, z: sz * (D + 0.09) },
+        { x: xf * W, y: halfGap + halfT + 0.042, z: sz * (D - 0.02) },
+      ];
+      for (const seed of edgeSeeds) {
+        const pts = integrateStreamline(seed, evalE, 0.08, maxSteps, maxR, maxY, [], 0, false, insidePlates);
+        if (pts.length >= 4) {
+          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D: false });
+        }
       }
     }
   }
@@ -1197,16 +1197,15 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
     const f = evalE(px, py, pz);
     return { x: -f.x, y: -f.y, z: -f.z, mag: f.mag };
   };
-  const extRadii = [0, 0.24 * R, 0.48 * R, 0.72 * R];
-  for (const rs of extRadii) {
-    const azCount = rs === 0 ? 1 : eAz;
-    for (let ai = 0; ai < azCount; ai++) {
-      const phi = (TWO_PI * ai) / azCount;
-      const inPlane2D = rs === 0 || Math.abs(Math.sin(phi)) < 1e-4;
-      const cx = Math.cos(phi);
-      const sz = -Math.sin(phi);
+  const extXFracs = [-0.72, -0.48, -0.24, 0, 0.24, 0.48, 0.72];
+  const extZFracs = [-0.62, 0, 0.62];
+  for (const xf of extXFracs) {
+    for (const zf of extZFracs) {
+      const inPlane2D = zf === 0;
+      const sx = xf * W;
+      const sz = zf * D;
       const topPts = integrateStreamline(
-        { x: rs * cx, y: extStartY, z: rs * sz },
+        { x: sx, y: extStartY, z: sz },
         evalE,
         extStepLen,
         extSteps,
@@ -1221,7 +1220,7 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
         eLines.push({ pts: topPts, closed: false, totalLen: annotateArcLengths(topPts), inPlane2D });
       }
       const botPts = integrateStreamline(
-        { x: rs * cx, y: -extStartY, z: rs * sz },
+        { x: sx, y: -extStartY, z: sz },
         evalNegE,
         extStepLen,
         extSteps,
@@ -1243,8 +1242,8 @@ export function buildCapacitorFieldData(volumeScale = 2.5) {
 
   const nr = 44;
   const ny = 52;
-  const rMax = Math.max(3.8, R * 2.0);
-  const yMax = Math.max(3.0, R * 1.55);
+  const rMax = Math.max(3.8, W * 2.0);
+  const yMax = Math.max(3.0, W * 1.55);
   const rVals = Array.from({ length: nr }, (_, i) => (rMax * i) / (nr - 1));
   const yVals = Array.from({ length: ny }, (_, j) => -yMax + (2 * yMax * j) / (ny - 1));
   const vGrid = new Float32Array(nr * ny);
