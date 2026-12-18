@@ -14,7 +14,7 @@ import {
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=17';
+} from './physics.js?v=18';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {

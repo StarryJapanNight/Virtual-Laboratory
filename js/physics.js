@@ -26,6 +26,7 @@ export const WireShape = {
   CYLINDRICAL_CAPACITOR: 'CYLINDRICAL_CAPACITOR',
   POINT_CHARGE: 'POINT_CHARGE',
   TWO_CHARGES: 'TWO_CHARGES',
+  UNIFORM_FIELD: 'UNIFORM_FIELD',
 };
 
 export const FLAT_DISK_RADIUS = 2.175;
@@ -121,6 +122,13 @@ export const MagnetEFieldDir = {
   DOWN_Y: { id: 'DOWN_Y', x: 0, y: -1, z: 0, label: '↓ −Y' },
   RIGHT_X: { id: 'RIGHT_X', x: 1, y: 0, z: 0, label: '→ +X' },
   OUT_Z: { id: 'OUT_Z', x: 0, y: 0, z: 1, label: '⊙ +Z' },
+};
+
+export const HorizontalFieldDir = {
+  RIGHT_X: { id: 'RIGHT_X', x: 1, y: 0, z: 0, label: '→ +X' },
+  LEFT_X: { id: 'LEFT_X', x: -1, y: 0, z: 0, label: '← −X' },
+  OUT_Z: { id: 'OUT_Z', x: 0, y: 0, z: 1, label: '⊙ +Z' },
+  IN_Z: { id: 'IN_Z', x: 0, y: 0, z: -1, label: '⊗ −Z' },
 };
 
 export const DropVelocityDir = {

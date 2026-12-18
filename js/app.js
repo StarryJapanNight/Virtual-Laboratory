@@ -2,17 +2,18 @@ import {
   ChargePolarity,
   computeShellSurfaceCharges,
   DropVelocityDir,
+  HorizontalFieldDir,
   MagnetEFieldDir,
   MagnetOrientation,
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=17';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=46';
-import { HollowSphereProfile } from './hollowProfile.js?v=22';
+} from './physics.js?v=18';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=47';
+import { HollowSphereProfile } from './hollowProfile.js?v=23';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
-import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js?v=17';
+import { renderFormulaLine, renderMathEl, renderStaticMathElements } from './mathRender.js';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=18';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
@@ -25,6 +26,8 @@ const state = {
   dropVelocityDir: DropVelocityDir.PLUS_X,
   dropSpeed: 3.0,
   magnetEFieldDir: MagnetEFieldDir.DOWN_Y,
+  uniformEDir: HorizontalFieldDir.RIGHT_X,
+  uniformBDir: HorizontalFieldDir.OUT_Z,
   dropModeActive: true,
   twoChargePair: TwoChargePair.DIPOLE,
   magnetOrientation: MagnetOrientation.NORTH_UP,
@@ -64,6 +67,10 @@ const singlePolarityRow = document.getElementById('single-polarity-row');
 const pairPolarityRow = document.getElementById('pair-polarity-row');
 const magnetPolarityRow = document.getElementById('magnet-polarity-row');
 const barMagnetParticlePanel = document.getElementById('bar-magnet-particle-panel');
+const uniformFieldDirPanel = document.getElementById('uniform-field-dir-panel');
+const uniformEDirRow = document.getElementById('uniform-e-dir-row');
+const uniformBDirRow = document.getElementById('uniform-b-dir-row');
+const particleForceLegend = document.getElementById('particle-force-legend');
 const concentricSpheresPanel = document.getElementById('concentric-spheres-panel');
 const sphereQRows = [0, 1, 2].map((i) => document.getElementById(`sphere-q-row-${i}`));
 const sphereQSliders = [0, 1, 2].map((i) => document.getElementById(`slider-sphere-q-${i}`));
@@ -199,12 +206,14 @@ const STATIC_NO_B_SHAPES = new Set([
 function syncUiFromState(rendererExtra = null) {
   const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
   const isMagneticBottle = state.wireShape === WireShape.MAGNETIC_BOTTLE;
+  const isUniformField = state.wireShape === WireShape.UNIFORM_FIELD;
   const isPureBOnly = isBarMagnet || isMagneticBottle;
   const isStaticNoB = STATIC_NO_B_SHAPES.has(state.wireShape);
+  const vDisabled = isMagneticBottle || (isUniformField && !state.showElectricField);
   if (isPureBOnly) {
     state.showElectricField = false;
   }
-  if (isMagneticBottle) {
+  if (vDisabled) {
     state.showEquipotentials = false;
   }
   if (isStaticNoB) {
@@ -219,11 +228,15 @@ function syncUiFromState(rendererExtra = null) {
   toggleBLabel.classList.toggle('disabled', isStaticNoB);
   toggleBLabel.title = isStaticNoB ? 'No magnetic field for static charges' : '';
   toggleV.checked = state.showEquipotentials;
-  toggleV.disabled = isMagneticBottle;
+  toggleV.disabled = vDisabled;
   const toggleVLabel = toggleV.closest('.field-toggle');
   toggleVLabel.classList.toggle('active', state.showEquipotentials);
-  toggleVLabel.classList.toggle('disabled', isMagneticBottle);
-  toggleVLabel.title = isMagneticBottle ? 'Pure magnetic field (no electric potential)' : '';
+  toggleVLabel.classList.toggle('disabled', vDisabled);
+  toggleVLabel.title = isMagneticBottle
+    ? 'Pure magnetic field (no electric potential)'
+    : isUniformField && !state.showElectricField
+      ? 'Turn E-Field ON to view equipotentials'
+      : '';
   selectShape.value = state.wireShape;
 
   const activeMeta = optionMetaById.get(state.wireShape);
@@ -273,7 +286,7 @@ function syncUiFromState(rendererExtra = null) {
   const isCapacitor = state.wireShape === WireShape.CAPACITOR;
   const isCylCapacitor = state.wireShape === WireShape.CYLINDRICAL_CAPACITOR;
   const isStraight = state.wireShape === WireShape.STRAIGHT;
-  const isDropShape = isBarMagnet || isMagneticBottle;
+  const isDropShape = isBarMagnet || isMagneticBottle || isUniformField;
   const hasWire = !isPointCharge && !isTwoCharges && !isDropShape && !isHollowSphere && !isFlatDisk && !isCapacitor && !isCylCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
@@ -282,6 +295,18 @@ function syncUiFromState(rendererExtra = null) {
   singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk && !isCapacitor && !isCylCapacitor);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
+  uniformFieldDirPanel.classList.toggle('hidden', !isUniformField);
+  if (isUniformField) {
+    uniformEDirRow.classList.toggle('hidden', !state.showElectricField);
+    uniformBDirRow.classList.toggle('hidden', !state.showMagneticField);
+    uniformFieldDirPanel.classList.toggle('hidden', !state.showElectricField && !state.showMagneticField);
+    document.querySelectorAll('.uniform-e-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.uniformE === state.uniformEDir.id);
+    });
+    document.querySelectorAll('.uniform-b-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.uniformB === state.uniformBDir.id);
+    });
+  }
   barMagnetParticlePanel.classList.toggle('hidden', !isDropShape);
   concentricSpheresPanel.classList.toggle('hidden', !isHollowSphere);
   canvas.classList.toggle('drop-cursor', isDropShape && state.dropModeActive);
@@ -385,6 +410,18 @@ function syncUiFromState(rendererExtra = null) {
     magnetEFieldRow.classList.add('hidden');
     magnetEFieldPills.classList.add('hidden');
     magnetEFieldHint.classList.add('hidden');
+
+    if (isUniformField) {
+      if (state.showElectricField && state.showMagneticField) {
+        renderMathEl(particleForceLegend, '\\mathbf{F} = q(\\mathbf{E} + \\mathbf{v} \\times \\mathbf{B})', 'F = q(E + v × B)');
+      } else if (state.showElectricField) {
+        renderMathEl(particleForceLegend, '\\mathbf{F} = q\\mathbf{E}', 'F = qE');
+      } else {
+        renderMathEl(particleForceLegend, '\\mathbf{F} = q(\\mathbf{v} \\times \\mathbf{B})', 'F = q(v × B)');
+      }
+    } else {
+      renderMathEl(particleForceLegend, '\\mathbf{F} = q(\\mathbf{v} \\times \\mathbf{B})', 'F = q(v × B)');
+    }
   }
 
   const driftDir = state.currentAmps * state.chargePolarity.sign;
@@ -420,10 +457,42 @@ function syncUiFromState(rendererExtra = null) {
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
-  readoutB.classList.toggle('hidden', isStaticNoB);
-  readoutE.classList.toggle('hidden', isMagneticBottle);
+  readoutB.classList.toggle('hidden', isStaticNoB || (isUniformField && !state.showMagneticField));
+  readoutE.classList.toggle('hidden', isMagneticBottle || (isUniformField && !state.showElectricField));
 
-  if (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+  if (state.wireShape === WireShape.UNIFORM_FIELD) {
+    if (state.showMagneticField) {
+      renderFormulaLine(
+        readoutB,
+        '\\mathbf{B} = B_0\\,\\hat{\\mathbf{b}}',
+        `(${state.uniformBDir.label}, uniform horizontal)`,
+        `B = B₀ b̂  (${state.uniformBDir.label})`
+      );
+    }
+    if (state.showElectricField) {
+      renderFormulaLine(
+        readoutE,
+        '\\mathbf{E} = E_0\\,\\hat{\\mathbf{e}}',
+        `(${state.uniformEDir.label}, uniform horizontal)`,
+        `E = E₀ ê  (${state.uniformEDir.label})`
+      );
+    }
+    const telem = renderer.getLatestParticleTelemetry();
+    if (telem) {
+      const qLabel = telem.sign > 0 ? '+q' : '−q';
+      renderFormulaLine(
+        readoutCarriers,
+        '',
+        `${qLabel} at (${telem.x.toFixed(2)}, ${telem.y.toFixed(2)}, ${telem.z.toFixed(2)}) · |v|=${(telem.speedWorld / 0.42).toFixed(1)} m/s · |F|=${telem.fMag.toFixed(2)}`
+      );
+    } else {
+      renderFormulaLine(
+        readoutCarriers,
+        '',
+        'Click anywhere in the 3D scene (or "+ Drop") to launch a test charge.'
+      );
+    }
+  } else if (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) {
     if (state.showMagneticField) {
       if (state.wireShape === WireShape.MAGNETIC_BOTTLE) {
         renderFormulaLine(
@@ -664,6 +733,13 @@ function syncUiFromState(rendererExtra = null) {
   if (state.showEquipotentials) {
     if (state.wireShape === WireShape.BAR_MAGNET) {
       renderFormulaLine(readoutV, 'V = 0', '(no electric field for bar magnet)', 'V = 0  (no electric field for bar magnet)');
+    } else if (state.wireShape === WireShape.UNIFORM_FIELD) {
+      renderFormulaLine(
+        readoutV,
+        'V = -\\mathbf{E}\\cdot\\mathbf{r}',
+        '(planar equipotential sheets ⊥ E)',
+        'V = −E·r  (planar equipotentials ⊥ E)'
+      );
     } else if (state.wireShape === WireShape.FLAT_DISK) {
       renderFormulaLine(
         readoutV,
@@ -718,6 +794,8 @@ function syncUiFromState(rendererExtra = null) {
     dropVelocityDir: state.dropVelocityDir,
     dropSpeed: state.dropSpeed,
     magnetEFieldDir: state.magnetEFieldDir,
+    uniformEDir: state.uniformEDir,
+    uniformBDir: state.uniformBDir,
     twoChargePair: state.twoChargePair,
     magnetOrientation: state.magnetOrientation,
     concentricSphereCount: state.concentricSphereCount,
@@ -749,7 +827,10 @@ toggleB.addEventListener('change', () => {
 });
 
 toggleV.addEventListener('change', () => {
-  state.showEquipotentials = state.wireShape === WireShape.MAGNETIC_BOTTLE ? false : toggleV.checked;
+  const vDisabled =
+    state.wireShape === WireShape.MAGNETIC_BOTTLE ||
+    (state.wireShape === WireShape.UNIFORM_FIELD && !state.showElectricField);
+  state.showEquipotentials = vDisabled ? false : toggleV.checked;
   syncUiFromState();
 });
 
@@ -796,6 +877,20 @@ function applyShapeDefaults(targetShape, resetAll = false) {
     if (resetAll) {
       state.concentricSphereCount = 3;
       state.concentricCharges = [2, -3, 1];
+    }
+  } else if (targetShape === WireShape.UNIFORM_FIELD) {
+    state.chargePolarity = ChargePolarity.POSITIVE;
+    state.showElectricField = true;
+    state.showMagneticField = true;
+    state.showEquipotentials = false;
+    if (resetAll) {
+      renderer.clearDroppedParticles();
+      state.uniformEDir = HorizontalFieldDir.RIGHT_X;
+      state.uniformBDir = HorizontalFieldDir.OUT_Z;
+      state.testChargePolarity = ChargePolarity.POSITIVE;
+      state.dropVelocityDir = DropVelocityDir.PLUS_X;
+      state.dropSpeed = 3.0;
+      state.dropModeActive = true;
     }
   } else if (targetShape === WireShape.BAR_MAGNET || targetShape === WireShape.MAGNETIC_BOTTLE) {
     state.chargePolarity = ChargePolarity.POSITIVE;
@@ -940,6 +1035,26 @@ btnClearParticles.addEventListener('click', () => {
   syncUiFromState();
 });
 
+document.querySelectorAll('.uniform-e-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = HorizontalFieldDir[btn.dataset.uniformE];
+    if (next) {
+      state.uniformEDir = next;
+      syncUiFromState();
+    }
+  });
+});
+
+document.querySelectorAll('.uniform-b-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = HorizontalFieldDir[btn.dataset.uniformB];
+    if (next) {
+      state.uniformBDir = next;
+      syncUiFromState();
+    }
+  });
+});
+
 document.querySelectorAll('.view-mode-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const nextView = btn.dataset.viewMode;
@@ -1073,7 +1188,9 @@ canvas.addEventListener('pointermove', (e) => {
   if (!prev) {
     if (
       pointers.size === 0 &&
-      (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
+      (state.wireShape === WireShape.BAR_MAGNET ||
+        state.wireShape === WireShape.MAGNETIC_BOTTLE ||
+        state.wireShape === WireShape.UNIFORM_FIELD) &&
       state.dropModeActive
     ) {
       renderer.setHoverDropScreenPos(e.clientX, e.clientY);
@@ -1091,7 +1208,10 @@ canvas.addEventListener('pointermove', (e) => {
   prev.y = e.clientY;
 
   if (pointers.size === 1) {
-    const isDropShape = state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE;
+    const isDropShape =
+      state.wireShape === WireShape.BAR_MAGNET ||
+      state.wireShape === WireShape.MAGNETIC_BOTTLE ||
+      state.wireShape === WireShape.UNIFORM_FIELD;
     if (prev.moved || !state.dropModeActive || !isDropShape) {
       renderer.orbitBy(-dx * 0.35, dy * 0.3);
     }
@@ -1113,7 +1233,9 @@ function handlePointerEnd(e, isCancel) {
     !prev.moved &&
     pointers.size === 1 &&
     (prev.button === 0 || prev.button === undefined) &&
-    (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
+    (state.wireShape === WireShape.BAR_MAGNET ||
+      state.wireShape === WireShape.MAGNETIC_BOTTLE ||
+      state.wireShape === WireShape.UNIFORM_FIELD) &&
     state.dropModeActive;
 
   pointers.delete(e.pointerId);
@@ -1151,7 +1273,9 @@ function loop(nowMs) {
   if (state.wireShape === WireShape.POINT_CHARGE) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   } else if (
-    (state.wireShape === WireShape.BAR_MAGNET || state.wireShape === WireShape.MAGNETIC_BOTTLE) &&
+    (state.wireShape === WireShape.BAR_MAGNET ||
+      state.wireShape === WireShape.MAGNETIC_BOTTLE ||
+      state.wireShape === WireShape.UNIFORM_FIELD) &&
     !infoCard.classList.contains('hidden')
   ) {
     const telem = renderer.getLatestParticleTelemetry();

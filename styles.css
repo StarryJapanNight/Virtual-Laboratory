@@ -1143,7 +1143,9 @@ input[type="range"] {
 
 .test-polarity-btn,
 .drop-vel-btn,
-.efield-dir-btn {
+.efield-dir-btn,
+.uniform-e-btn,
+.uniform-b-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1175,9 +1177,16 @@ input[type="range"] {
   color: var(--text);
 }
 
-.efield-dir-btn.active {
+.efield-dir-btn.active,
+.uniform-e-btn.active {
   background: rgba(34, 197, 94, 0.2);
   border-color: rgba(74, 222, 128, 0.72);
+  color: var(--text);
+}
+
+.uniform-b-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.72);
   color: var(--text);
 }
 

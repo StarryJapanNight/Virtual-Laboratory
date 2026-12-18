@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js?v=17';
+import { WireShape } from './physics.js?v=18';
 
 export const SHAPE_OPTIONS = [
   {
@@ -178,6 +178,23 @@ export const SHAPE_OPTIONS = [
         <path d="M10.5 10.8 V15.2 M8.3 13 H12.7" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <circle cx="27.5" cy="13" r="4.8" fill="#4270fa" stroke="#93c5fd" stroke-width="0.9"/>
         <path d="M25.3 13 H29.7" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    `,
+  },
+  {
+    id: WireShape.UNIFORM_FIELD,
+    label: 'Uniform Field',
+    hint: 'Horizontal E & B · Lorentz drift',
+    svg: `
+      <svg viewBox="0 0 38 26" aria-hidden="true">
+        <line x1="6" y1="7" x2="31" y2="7" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <line x1="6" y1="13" x2="31" y2="13" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <line x1="6" y1="19" x2="31" y2="19" stroke="#4ade80" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M28 5 L32 7 L28 9 M28 11 L32 13 L28 15 M28 17 L32 19 L28 21" fill="none" stroke="#4ade80" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="14" cy="10" r="2.2" fill="none" stroke="#38bdf8" stroke-width="1.1"/>
+        <circle cx="14" cy="10" r="0.8" fill="#38bdf8"/>
+        <circle cx="22" cy="16" r="2.2" fill="none" stroke="#38bdf8" stroke-width="1.1"/>
+        <circle cx="22" cy="16" r="0.8" fill="#38bdf8"/>
       </svg>
     `,
   },

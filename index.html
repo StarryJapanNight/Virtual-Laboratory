@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -61,6 +61,7 @@
             <option value="CYLINDRICAL_CAPACITOR">Cylindrical Capacitor</option>
             <option value="POINT_CHARGE">Single Charge</option>
             <option value="TWO_CHARGES">Two Static Charges</option>
+            <option value="UNIFORM_FIELD">Uniform Field</option>
           </select>
         </div>
       </div>
@@ -233,7 +234,27 @@
         </div>
       </div>
 
-      <!-- Bar Magnet Drop Test Particle Panel (shown only in Bar Magnet mode) -->
+      <!-- Uniform Horizontal E/B Direction Controls (shown only in Uniform Field mode) -->
+      <div id="uniform-field-dir-panel" class="particle-panel hidden">
+        <div id="uniform-e-dir-row" class="inline-row">
+          <span class="control-label">E Direction</span>
+          <div class="pill-group" role="group" aria-label="Horizontal E-Field Direction">
+            <button class="uniform-e-btn active" data-uniform-e="RIGHT_X" type="button">→ +X</button>
+            <button class="uniform-e-btn" data-uniform-e="LEFT_X" type="button">← −X</button>
+            <button class="uniform-e-btn" data-uniform-e="OUT_Z" type="button">⊙ +Z</button>
+          </div>
+        </div>
+        <div id="uniform-b-dir-row" class="inline-row">
+          <span class="control-label">B Direction</span>
+          <div class="pill-group" role="group" aria-label="Horizontal B-Field Direction">
+            <button class="uniform-b-btn active" data-uniform-b="OUT_Z" type="button">⊙ +Z</button>
+            <button class="uniform-b-btn" data-uniform-b="IN_Z" type="button">⊗ −Z</button>
+            <button class="uniform-b-btn" data-uniform-b="RIGHT_X" type="button">→ +X</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar Magnet Drop Test Particle Panel (shown in Bar Magnet, Magnetic Bottle & Uniform Field modes) -->
       <div id="bar-magnet-particle-panel" class="particle-panel hidden">
         <div class="particle-panel-header">
           <span class="control-label">Drop Charged Particle (q)</span>
@@ -282,7 +303,7 @@
 
         <div class="particle-vector-legend">
           <span class="pv-item"><span class="pv-dot pv-v"></span> <span data-tex="\mathbf{v}"><b>v</b></span> Velocity</span>
-          <span class="pv-item"><span class="pv-dot pv-f"></span> <span data-tex="\mathbf{F} = q(\mathbf{v} \times \mathbf{B})"><b>F</b> = q(v × B)</span></span>
+          <span class="pv-item"><span class="pv-dot pv-f"></span> <span id="particle-force-legend" data-tex="\mathbf{F} = q(\mathbf{v} \times \mathbf{B})"><b>F</b> = q(v × B)</span></span>
         </div>
       </div>
 
@@ -355,6 +376,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=65"></script>
+  <script type="module" src="js/app.js?v=66"></script>
 </body>
 </html>
