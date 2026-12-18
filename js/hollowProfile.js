@@ -1,4 +1,9 @@
-import { computeShellSurfaceCharges, evaluateConcentricSpheres } from './physics.js?v=10';
+import {
+  CAPACITOR_HALF_GAP,
+  CAPACITOR_HALF_THICKNESS,
+  computeShellSurfaceCharges,
+  evaluateConcentricSpheres,
+} from './physics.js?v=10';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -19,10 +24,61 @@ export class HollowSphereProfile {
     this.lastSignature = '';
   }
 
+  drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded) {
+    if (expanded) {
+      for (const frac of [-0.44, 0.44]) {
+        const gy = midY - frac * (yBottom - yTop);
+        this.svg.appendChild(svgEl('line', {
+          x1: left,
+          y1: gy.toFixed(1),
+          x2: right,
+          y2: gy.toFixed(1),
+          stroke: 'rgba(148, 163, 184, 0.14)',
+          'stroke-width': 1,
+          'stroke-dasharray': '3 3',
+        }));
+      }
+      this.svg.appendChild(svgEl('text', {
+        x: left + 4,
+        y: yTop + 9,
+        fill: active ? labelColor : 'rgba(148, 163, 184, 0.55)',
+        'font-size': 10,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, titleText));
+      this.svg.appendChild(svgEl('text', {
+        x: left - 6,
+        y: midY + 3,
+        'text-anchor': 'end',
+        fill: 'rgba(148, 163, 184, 0.68)',
+        'font-size': 9.5,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, '0'));
+    }
+
+    this.svg.appendChild(svgEl('line', {
+      x1: left,
+      y1: midY,
+      x2: right,
+      y2: midY,
+      stroke: 'rgba(148, 163, 184, 0.4)',
+      'stroke-width': expanded ? 1.2 : 1,
+    }));
+
+    this.svg.appendChild(svgEl('text', {
+      x: expanded ? 12 : 6,
+      y: midY + 4,
+      fill: active ? labelColor : 'rgba(148, 163, 184, 0.5)',
+      'font-size': expanded ? 12 : 10,
+      'font-weight': 700,
+      'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    }, label));
+  }
+
   update(sphereCount, charges, showE, showV, expanded = false) {
     const count = Math.max(1, Math.min(3, sphereCount));
     const qSlice = charges.slice(0, count);
-    const sig = `${count}|${qSlice.join(',')}|${showE ? 1 : 0}|${showV ? 1 : 0}|${expanded ? 1 : 0}`;
+    const sig = `hollow|${count}|${qSlice.join(',')}|${showE ? 1 : 0}|${showV ? 1 : 0}|${expanded ? 1 : 0}`;
     if (sig === this.lastSignature) return;
     this.lastSignature = sig;
 
@@ -93,55 +149,7 @@ export class HollowSphereProfile {
         }));
       }
 
-      if (expanded) {
-        for (const frac of [-0.44, 0.44]) {
-          const gy = midY - frac * (yBottom - yTop);
-          this.svg.appendChild(svgEl('line', {
-            x1: left,
-            y1: gy.toFixed(1),
-            x2: right,
-            y2: gy.toFixed(1),
-            stroke: 'rgba(148, 163, 184, 0.14)',
-            'stroke-width': 1,
-            'stroke-dasharray': '3 3',
-          }));
-        }
-        this.svg.appendChild(svgEl('text', {
-          x: left + 4,
-          y: yTop + 9,
-          fill: active ? labelColor : 'rgba(148, 163, 184, 0.55)',
-          'font-size': 10,
-          'font-weight': 700,
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        }, titleText));
-        this.svg.appendChild(svgEl('text', {
-          x: left - 6,
-          y: midY + 3,
-          'text-anchor': 'end',
-          fill: 'rgba(148, 163, 184, 0.68)',
-          'font-size': 9.5,
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        }, '0'));
-      }
-
-      // Zero axis
-      this.svg.appendChild(svgEl('line', {
-        x1: left,
-        y1: midY,
-        x2: right,
-        y2: midY,
-        stroke: 'rgba(148, 163, 184, 0.4)',
-        'stroke-width': expanded ? 1.2 : 1,
-      }));
-
-      this.svg.appendChild(svgEl('text', {
-        x: expanded ? 12 : 6,
-        y: midY + 4,
-        fill: active ? labelColor : 'rgba(148, 163, 184, 0.5)',
-        'font-size': expanded ? 12 : 10,
-        'font-weight': 700,
-        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      }, label));
+      this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
     };
 
     // 1. E(r) plot (0 in cavity & inside each conducting wall, Q_enc/r^2 in air gaps)
@@ -265,6 +273,174 @@ export class HollowSphereProfile {
         'font-weight': 700,
         'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       }, expanded ? `Shell ${i + 1}` : `S${i + 1}`));
+    }
+  }
+
+  updateCapacitor(polaritySign, showE, showV, expanded = false) {
+    const sign = polaritySign >= 0 ? 1 : -1;
+    const sig = `cap|${sign}|${showE ? 1 : 0}|${showV ? 1 : 0}|${expanded ? 1 : 0}`;
+    if (sig === this.lastSignature) return;
+    this.lastSignature = sig;
+
+    renderMathEl(
+      this.subEl,
+      sign > 0 ? '+\\text{Top} / -\\text{Bot}' : '-\\text{Top} / +\\text{Bot}',
+      sign > 0 ? '+Top / −Bot' : '−Top / +Bot'
+    );
+    this.svg.textContent = '';
+
+    const vbW = expanded ? 460 : 276;
+    const vbH = expanded ? 276 : 150;
+    this.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+    const left = expanded ? 40 : 24;
+    const right = expanded ? 444 : 266;
+    const w = right - left;
+    const ySpan = 1.45;
+    const xOfY = (y) => left + ((y + ySpan) / (2 * ySpan)) * w;
+    const halfGap = CAPACITOR_HALF_GAP;
+    const halfT = CAPACITOR_HALF_THICKNESS;
+    const botPlateFill = sign > 0 ? 'rgba(96, 165, 250, 0.25)' : 'rgba(251, 113, 133, 0.25)';
+    const topPlateFill = sign > 0 ? 'rgba(251, 113, 133, 0.25)' : 'rgba(96, 165, 250, 0.25)';
+
+    const drawGuides = (yTop, yBottom, midY, label, active, labelColor, titleText) => {
+      const plates = [
+        { y0: -halfGap - halfT, y1: -halfGap + halfT, fill: botPlateFill },
+        { y0: halfGap - halfT, y1: halfGap + halfT, fill: topPlateFill },
+      ];
+      for (const pl of plates) {
+        const x0 = xOfY(pl.y0);
+        const x1 = xOfY(pl.y1);
+        this.svg.appendChild(svgEl('rect', {
+          x: x0.toFixed(1),
+          y: yTop - 2,
+          width: Math.max(4, x1 - x0).toFixed(1),
+          height: yBottom - yTop + 4,
+          fill: pl.fill,
+        }));
+      }
+      this.svg.appendChild(svgEl('line', {
+        x1: xOfY(0).toFixed(1),
+        y1: yTop - 2,
+        x2: xOfY(0).toFixed(1),
+        y2: yBottom + 2,
+        stroke: 'rgba(148, 163, 184, 0.24)',
+        'stroke-width': 1,
+        'stroke-dasharray': '3 3',
+      }));
+      this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
+    };
+
+    // 1. E_y(y): 0 outside and inside plates, constant (-sign * E0) inside the gap
+    const eTop = 14;
+    const eBot = expanded ? 120 : 66;
+    const eMid = (eTop + eBot) * 0.5;
+    const eHalf = (eBot - eTop) * (expanded ? 0.36 : 0.38);
+    drawGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'Electric Field E_y(y)');
+
+    const xGapL = xOfY(-halfGap + halfT);
+    const xGapR = xOfY(halfGap - halfT);
+    const eGapY = eMid + sign * eHalf; // +Top/-Bot -> E points downward (-Y)
+    const ePts = [
+      `${left.toFixed(1)},${eMid.toFixed(1)}`,
+      `${xGapL.toFixed(1)},${eMid.toFixed(1)}`,
+      `${xGapL.toFixed(1)},${eGapY.toFixed(1)}`,
+      `${xGapR.toFixed(1)},${eGapY.toFixed(1)}`,
+      `${xGapR.toFixed(1)},${eMid.toFixed(1)}`,
+      `${right.toFixed(1)},${eMid.toFixed(1)}`,
+    ];
+    this.svg.appendChild(svgEl('polyline', {
+      points: ePts.join(' '),
+      fill: 'none',
+      stroke: '#4ade80',
+      'stroke-width': expanded ? 2.6 : 2.0,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showE ? 1 : 0.28,
+    }));
+
+    if (expanded) {
+      for (const cx of [(left + xGapL) * 0.5, (xGapR + right) * 0.5]) {
+        this.svg.appendChild(svgEl('text', {
+          x: cx.toFixed(1),
+          y: eMid - 8,
+          'text-anchor': 'middle',
+          fill: '#94a3b8',
+          'font-size': 9.5,
+          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        }, 'E ≈ 0'));
+      }
+      this.svg.appendChild(svgEl('text', {
+        x: xOfY(0).toFixed(1),
+        y: sign > 0 ? eGapY - 8 : eGapY + 14,
+        'text-anchor': 'middle',
+        fill: '#86efac',
+        'font-size': 9.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, sign > 0 ? 'Uniform E_y = −σ/ε₀' : 'Uniform E_y = +σ/ε₀'));
+    }
+
+    // 2. V(y): linear ramp through V = 0 across the gap, constant plateaus at plates
+    const vTop = expanded ? 144 : 80;
+    const vBot = expanded ? 248 : 132;
+    const vMid = (vTop + vBot) * 0.5;
+    const vHalf = (vBot - vTop) * (expanded ? 0.38 : 0.40);
+    const vColorLeft = sign > 0 ? '#60a5fa' : '#fb7185';
+    const vColorRight = sign > 0 ? '#fb7185' : '#60a5fa';
+    drawGuides(vTop, vBot, vMid, 'V', showV, vColorRight, 'Electric Potential V(y)');
+
+    const vYBot = vMid + sign * vHalf;
+    const vYTop = vMid - sign * vHalf;
+    const xZero = xOfY(0);
+    this.svg.appendChild(svgEl('polyline', {
+      points: `${left.toFixed(1)},${vYBot.toFixed(1)} ${xGapL.toFixed(1)},${vYBot.toFixed(1)} ${xZero.toFixed(1)},${vMid.toFixed(1)}`,
+      fill: 'none',
+      stroke: vColorLeft,
+      'stroke-width': expanded ? 2.6 : 2.1,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showV ? 1 : 0.28,
+    }));
+    this.svg.appendChild(svgEl('polyline', {
+      points: `${xZero.toFixed(1)},${vMid.toFixed(1)} ${xGapR.toFixed(1)},${vYTop.toFixed(1)} ${right.toFixed(1)},${vYTop.toFixed(1)}`,
+      fill: 'none',
+      stroke: vColorRight,
+      'stroke-width': expanded ? 2.6 : 2.1,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showV ? 1 : 0.28,
+    }));
+    this.svg.appendChild(svgEl('circle', {
+      cx: xZero.toFixed(1),
+      cy: vMid.toFixed(1),
+      r: expanded ? 3.2 : 2.4,
+      fill: '#e2e8f0',
+      opacity: showV ? 0.92 : 0.28,
+    }));
+
+    const labelY = expanded ? 267 : 146;
+    const labels = expanded
+      ? [
+          { y: -halfGap, text: sign > 0 ? 'Bot (−)' : 'Bot (+)', fill: sign > 0 ? '#60a5fa' : '#fb7185' },
+          { y: 0, text: 'Mid (0)', fill: '#94a3b8' },
+          { y: halfGap, text: sign > 0 ? 'Top (+)' : 'Top (−)', fill: sign > 0 ? '#fb7185' : '#60a5fa' },
+        ]
+      : [
+          { y: -halfGap, text: sign > 0 ? '−d/2 (−)' : '−d/2 (+)', fill: sign > 0 ? '#60a5fa' : '#fb7185' },
+          { y: 0, text: '0', fill: '#94a3b8' },
+          { y: halfGap, text: sign > 0 ? '+d/2 (+)' : '+d/2 (−)', fill: sign > 0 ? '#fb7185' : '#60a5fa' },
+        ];
+    for (const item of labels) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfY(item.y).toFixed(1),
+        y: labelY,
+        'text-anchor': 'middle',
+        fill: item.fill,
+        'font-size': expanded ? 10 : 8.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, item.text));
     }
   }
 }

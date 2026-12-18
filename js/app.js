@@ -11,7 +11,7 @@ import {
   WireShape,
 } from './physics.js?v=10';
 import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=28';
-import { HollowSphereProfile } from './hollowProfile.js?v=7';
+import { HollowSphereProfile } from './hollowProfile.js?v=8';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=10';
@@ -86,6 +86,7 @@ const rhrAxes = new RightHandRuleAxes(
   document.getElementById('rhr-eq')
 );
 const hollowProfileCard = document.getElementById('hollow-profile-card');
+const hollowProfileTitle = document.getElementById('hollow-profile-title');
 const btnHollowExpand = document.getElementById('btn-hollow-expand');
 const hollowProfile = new HollowSphereProfile(
   document.getElementById('hollow-profile-svg'),
@@ -266,36 +267,47 @@ function syncUiFromState(rendererExtra = null) {
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
-  hollowProfileCard.classList.toggle('hidden', !isHollowSphere);
+  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
-  if (isHollowSphere) {
-    document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
-      btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
-    });
-    const shells = computeShellSurfaceCharges(state.concentricSphereCount, state.concentricCharges);
-    const fmtQ = (val) => (val > 0 ? `+${val}` : String(val));
-    for (let i = 0; i < 3; i++) {
-      sphereQRows[i].classList.toggle('hidden', i >= state.concentricSphereCount);
-      if (i < shells.length) {
-        const sh = shells[i];
-        sphereQSliders[i].value = String(sh.qNet);
-        sphereQReadouts[i].textContent = `${fmtQ(sh.qNet)} q · in:${fmtQ(sh.qIn)} / out:${fmtQ(sh.qOut)}`;
-        sphereQReadouts[i].className = `mono ${sh.qNet > 0 ? 'shell-q-pos' : sh.qNet < 0 ? 'shell-q-neg' : 'shell-q-zero'}`;
-      }
-    }
+  if (isHollowSphere || isCapacitor) {
     hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
     btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
     btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
     btnHollowExpand.setAttribute('aria-expanded', state.hollowGraphExpanded ? 'true' : 'false');
-    hollowProfile.update(
-      state.concentricSphereCount,
-      state.concentricCharges,
-      state.showElectricField,
-      state.showEquipotentials,
-      state.hollowGraphExpanded
-    );
+    if (isHollowSphere) {
+      hollowProfileTitle.textContent = 'Concentric Spheres';
+      document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
+        btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
+      });
+      const shells = computeShellSurfaceCharges(state.concentricSphereCount, state.concentricCharges);
+      const fmtQ = (val) => (val > 0 ? `+${val}` : String(val));
+      for (let i = 0; i < 3; i++) {
+        sphereQRows[i].classList.toggle('hidden', i >= state.concentricSphereCount);
+        if (i < shells.length) {
+          const sh = shells[i];
+          sphereQSliders[i].value = String(sh.qNet);
+          sphereQReadouts[i].textContent = `${fmtQ(sh.qNet)} q · in:${fmtQ(sh.qIn)} / out:${fmtQ(sh.qOut)}`;
+          sphereQReadouts[i].className = `mono ${sh.qNet > 0 ? 'shell-q-pos' : sh.qNet < 0 ? 'shell-q-neg' : 'shell-q-zero'}`;
+        }
+      }
+      hollowProfile.update(
+        state.concentricSphereCount,
+        state.concentricCharges,
+        state.showElectricField,
+        state.showEquipotentials,
+        state.hollowGraphExpanded
+      );
+    } else {
+      hollowProfileTitle.textContent = 'Capacitor';
+      hollowProfile.updateCapacitor(
+        state.chargePolarity.sign,
+        state.showElectricField,
+        state.showEquipotentials,
+        state.hollowGraphExpanded
+      );
+    }
   }
 
   if (isBarMagnet) {
