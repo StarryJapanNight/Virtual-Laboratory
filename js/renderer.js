@@ -1399,8 +1399,8 @@ export class WireEmWebRenderer {
     const gl = this.gl;
     const density = isMagnetic ? this.effectiveMagneticDensity() : Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
     const vSign = this.state.chargePolarity.sign;
+    const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
     if (this.isCutout2D() && isEquipotential) {
-      const vol = Math.max(1.0, Math.min(2.5, this.state.fieldVolumeScale || 1.0));
       gl.disable(gl.CULL_FACE);
       const bands = 20;
       const rMin = 0.22;
@@ -1422,11 +1422,13 @@ export class WireEmWebRenderer {
     let radii = this.buildIsosurfaceRadii(density);
     if (isEquipotential) {
       // Equal potential steps V ~ ln(r0/r) correspond to geometric radii
-      const count = Math.max(2, Math.min(7, Math.round(3 * density)));
-      const rMin = 0.42, rMax = 1.82;
+      const count = Math.max(2, Math.min(7, Math.round(3 * density * (0.75 + 0.25 * vol))));
+      const rMin = 0.42;
+      const rMax = 0.42 + (1.82 - 0.42) * Math.max(1.0, vol * 0.75);
       radii = Array.from({ length: count }, (_, i) => rMin * Math.pow(rMax / rMin, i / (count - 1)));
     }
-    const height = isMagnetic ? 3.4 : 3.65;
+    const wireScaleY = Math.max(1.0, vol * 0.85);
+    const height = 4.4 * wireScaleY;
     const halfH = height * 0.5;
     const strengthScale = isMagnetic ? 0.55 + 0.45 * Math.max(0, Math.min(1, Math.abs(this.state.currentAmps) / 10)) : 0.85;
 
