@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -64,29 +64,6 @@
           <div id="readout-carriers" class="info-note">Red (+) spheres flow with conventional current I.</div>
         </div>
       </div>
-
-      <!-- Concentric Spheres E(r) & V(r) Inside/Outside Profile (shown only in Concentric Spheres mode) -->
-      <section id="hollow-profile-card" class="glass-card rhr-card hollow-profile-card hidden" aria-label="Concentric Spheres Electric Field and Potential Profile">
-        <div class="rhr-header">
-          <span class="rhr-title">Concentric Spheres</span>
-          <div class="hollow-header-right">
-            <span id="hollow-profile-sub" class="mono rhr-eq">3 Shells · Q_tot = 0</span>
-            <button
-              id="btn-hollow-expand"
-              class="graph-expand-btn"
-              type="button"
-              title="Expand E &amp; V graph"
-              aria-label="Expand E and V graph"
-              aria-expanded="false"
-            >⤢</button>
-          </div>
-        </div>
-        <svg id="hollow-profile-svg" viewBox="0 0 196 150" role="img" aria-label="Radial profiles of E and V inside and outside concentric spheres"></svg>
-        <div class="rhr-legend">
-          <span class="rhr-tag hollow-e"><b>E</b> <span data-tex="Q_{\text{enc}} / r^2">Q_enc / r²</span></span>
-          <span class="rhr-tag hollow-v"><b>V</b> <span data-tex="\sum \frac{k_e q_i}{\max(r, R_i)}">Σ q_i / max(r,R_i)</span></span>
-        </div>
-      </section>
     </div>
 
     <!-- 3D Right-Hand Rule Axes (shown only in Single Charge mode, bottom-right on desktop, hidden on mobile) -->
@@ -100,6 +77,29 @@
         <span class="rhr-tag rhr-f"><b>F</b> Force</span>
         <span class="rhr-tag rhr-v"><b>V</b> Vel</span>
         <span class="rhr-tag rhr-b"><b>B</b> Field</span>
+      </div>
+    </section>
+
+    <!-- Concentric Spheres E(r) & V(r) Inside/Outside Profile (shown only in Concentric Spheres mode, bottom-right on desktop) -->
+    <section id="hollow-profile-card" class="glass-card rhr-card hollow-profile-card hidden" aria-label="Concentric Spheres Electric Field and Potential Profile">
+      <div class="rhr-header">
+        <span class="rhr-title">Concentric Spheres</span>
+        <div class="hollow-header-right">
+          <span id="hollow-profile-sub" class="mono rhr-eq">3 Shells · Q_tot = 0</span>
+          <button
+            id="btn-hollow-expand"
+            class="graph-expand-btn"
+            type="button"
+            title="Expand E &amp; V graph"
+            aria-label="Expand E and V graph"
+            aria-expanded="false"
+          >⤢</button>
+        </div>
+      </div>
+      <svg id="hollow-profile-svg" viewBox="0 0 196 150" role="img" aria-label="Radial profiles of E and V inside and outside concentric spheres"></svg>
+      <div class="rhr-legend">
+        <span class="rhr-tag hollow-e"><b>E</b> <span data-tex="Q_{\text{enc}} / r^2">Q_enc / r²</span></span>
+        <span class="rhr-tag hollow-v"><b>V</b> <span data-tex="\sum \frac{k_e q_i}{\max(r, R_i)}">Σ q_i / max(r,R_i)</span></span>
       </div>
     </section>
 

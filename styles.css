@@ -404,22 +404,16 @@ h1 {
 }
 
 @media (min-width: 820px) {
-  #rhr-card {
+  .rhr-card {
     top: auto;
     left: auto;
     bottom: 12px;
     right: 12px;
     width: 212px;
+  }
+
+  #rhr-card {
     z-index: 20;
-  }
-
-  .hud-bottom-left .rhr-card {
-    position: static;
-    width: 212px;
-  }
-
-  .hud-bottom-left > .hollow-profile-card {
-    pointer-events: auto;
   }
 }
 
@@ -517,7 +511,7 @@ h1 {
 
 @media (min-width: 820px) {
   .hollow-profile-card.expanded {
-    width: min(560px, calc(100vw - 432px));
+    width: min(560px, calc(100vw - 24px));
     max-width: none;
   }
 }
