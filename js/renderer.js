@@ -528,6 +528,8 @@ export class WireEmWebRenderer {
     ) {
       if (s.wireShape === WireShape.CAPACITOR) {
         this.drawCapacitorPlates();
+      } else if (s.wireShape === WireShape.FLAT_DISK) {
+        this.drawFlatDiskPlate();
       }
       if (s.showElectricField) {
         if (showStreamtubes) this.drawCurvedStreamtubes(false, !showArrowGrid);
@@ -652,56 +654,9 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET ||
-      this.state.wireShape === WireShape.CAPACITOR
+      this.state.wireShape === WireShape.CAPACITOR ||
+      this.state.wireShape === WireShape.FLAT_DISK
     ) {
-      return;
-    }
-    if (this.state.wireShape === WireShape.FLAT_DISK) {
-      const sign = this.state.chargePolarity.sign;
-      if (is2D) {
-        gl.disable(gl.CULL_FACE);
-        this.bindLitMesh(this.boxMesh);
-        setTranslateScale(
-          this.modelMatrix,
-          0,
-          0,
-          0.002,
-          FLAT_DISK_RADIUS * 2,
-          FLAT_DISK_HALF_THICKNESS * 2,
-          0.02
-        );
-        this.drawLitMesh(
-          this.boxMesh,
-          sign > 0 ? 0.56 : 0.28,
-          0.36,
-          sign > 0 ? 0.40 : 0.62,
-          0.58,
-          0.36
-        );
-        return;
-      }
-      gl.enable(gl.CULL_FACE);
-      gl.cullFace(gl.FRONT);
-      this.bindLitMesh(this.cylinderMesh);
-      setTranslateScale(
-        this.modelMatrix,
-        0,
-        0,
-        0,
-        FLAT_DISK_RADIUS,
-        FLAT_DISK_HALF_THICKNESS * 2,
-        FLAT_DISK_RADIUS
-      );
-      this.drawLitMesh(
-        this.cylinderMesh,
-        sign > 0 ? 0.88 : 0.30,
-        0.38,
-        sign > 0 ? 0.44 : 0.90,
-        0.26,
-        0.24
-      );
-      gl.cullFace(gl.BACK);
-      gl.disable(gl.CULL_FACE);
       return;
     }
     if (this.state.wireShape === WireShape.HOLLOW_SPHERE) {
@@ -941,6 +896,41 @@ export class WireEmWebRenderer {
       );
       this.drawLitMesh(this.boxMesh, col[0], col[1], col[2], 1.0, 0.26);
     }
+  }
+
+  drawFlatDiskPlate() {
+    const gl = this.gl;
+    const is2D = this.isCutout2D();
+    const sign = this.state.chargePolarity.sign;
+    const col = sign > 0 ? [0.88, 0.22, 0.26] : [0.22, 0.42, 0.94];
+
+    gl.disable(gl.CULL_FACE);
+    if (is2D) {
+      this.bindLitMesh(this.boxMesh);
+      setTranslateScale(
+        this.modelMatrix,
+        0,
+        0,
+        0.002,
+        FLAT_DISK_RADIUS * 2,
+        FLAT_DISK_HALF_THICKNESS * 2,
+        0.025
+      );
+      this.drawLitMesh(this.boxMesh, col[0], col[1], col[2], 1.0, 0.26);
+      return;
+    }
+
+    this.bindLitMesh(this.cylinderMesh);
+    setTranslateScale(
+      this.modelMatrix,
+      0,
+      0,
+      0,
+      FLAT_DISK_RADIUS,
+      FLAT_DISK_HALF_THICKNESS * 2,
+      FLAT_DISK_RADIUS
+    );
+    this.drawLitMesh(this.cylinderMesh, col[0], col[1], col[2], 1.0, 0.26);
   }
 
   drawBarMagnet() {
