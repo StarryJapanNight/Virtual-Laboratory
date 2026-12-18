@@ -4,6 +4,7 @@ import {
   computeShellSurfaceCharges,
   evaluateConcentricSpheres,
 } from './physics.js?v=11';
+import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=27';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -477,6 +478,183 @@ export class HollowSphereProfile {
     for (const item of labels) {
       this.svg.appendChild(svgEl('text', {
         x: xOfY(item.y).toFixed(1),
+        y: labelY,
+        'text-anchor': 'middle',
+        fill: item.fill,
+        'font-size': expanded ? 10 : 8.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, item.text));
+    }
+  }
+
+  updateTwoCharges(pair, showE, showV, expanded = false) {
+    const q1 = pair.q1;
+    const q2 = pair.q2;
+    const sig = `two|${pair.id}|${showE ? 1 : 0}|${showV ? 1 : 0}|${expanded ? 1 : 0}`;
+    if (sig === this.lastSignature) return;
+    this.lastSignature = sig;
+
+    const q1Sym = q1 > 0 ? '+' : '-';
+    const q2Sym = q2 > 0 ? '+' : '-';
+    renderMathEl(
+      this.subEl,
+      `q_1(${q1Sym})\\ /\\ q_2(${q2Sym})`,
+      `q₁(${q1 > 0 ? '+' : '−'}) / q₂(${q2 > 0 ? '+' : '−'})`
+    );
+    this.svg.textContent = '';
+
+    const vbW = expanded ? 460 : 276;
+    const vbH = expanded ? 276 : 150;
+    this.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+    const left = expanded ? 40 : 24;
+    const right = expanded ? 444 : 266;
+    const w = right - left;
+    const xSpan = 2.45;
+    const sep = TWO_CHARGE_SEPARATION;
+    const rSphere = TWO_CHARGE_RADIUS;
+    const xOf = (x) => left + ((x + xSpan) / (2 * xSpan)) * w;
+
+    const drawGuides = (yTop, yBottom, midY, label, active, labelColor, titleText) => {
+      const spheres = [
+        { cx: -sep, fill: q1 > 0 ? 'rgba(251, 113, 133, 0.24)' : 'rgba(96, 165, 250, 0.24)' },
+        { cx: sep, fill: q2 > 0 ? 'rgba(251, 113, 133, 0.24)' : 'rgba(96, 165, 250, 0.24)' },
+      ];
+      for (const sp of spheres) {
+        const x0 = xOf(sp.cx - rSphere);
+        const x1 = xOf(sp.cx + rSphere);
+        this.svg.appendChild(svgEl('rect', {
+          x: x0.toFixed(1),
+          y: yTop - 2,
+          width: Math.max(4, x1 - x0).toFixed(1),
+          height: yBottom - yTop + 4,
+          rx: 2,
+          fill: sp.fill,
+        }));
+      }
+      this.svg.appendChild(svgEl('line', {
+        x1: xOf(0).toFixed(1),
+        y1: yTop - 2,
+        x2: xOf(0).toFixed(1),
+        y2: yBottom + 2,
+        stroke: 'rgba(148, 163, 184, 0.24)',
+        'stroke-width': 1,
+        'stroke-dasharray': '3 3',
+      }));
+      this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
+    };
+
+    // 1. E_x(x) along the charge axis outside the two charge spheres (log-compressed so midplane E stays readable)
+    const eTop = 14;
+    const eBot = expanded ? 120 : 66;
+    const eMid = (eTop + eBot) * 0.5;
+    const eHalf = (eBot - eTop) * (expanded ? 0.42 : 0.44);
+    drawGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'Electric Field E_x(x)');
+
+    const evalEx = (x) => {
+      const dx1 = x + sep;
+      const dx2 = x - sep;
+      return (q1 * dx1) / Math.pow(Math.abs(dx1), 3) + (q2 * dx2) / Math.pow(Math.abs(dx2), 3);
+    };
+    const eLogScale = 0.55;
+    const eLogMax = Math.log1p(eLogScale * 26);
+    const normEx = (val) => Math.max(-1, Math.min(1, (Math.sign(val) * Math.log1p(eLogScale * Math.abs(val))) / eLogMax));
+
+    const eIntervals = [
+      [-xSpan, -sep - rSphere],
+      [-sep + rSphere, sep - rSphere],
+      [sep + rSphere, xSpan],
+    ];
+    for (const [xa, xb] of eIntervals) {
+      const pts = [];
+      const steps = expanded ? 28 : 20;
+      for (let i = 0; i <= steps; i++) {
+        const x = xa + ((xb - xa) * i) / steps;
+        const y = eMid - normEx(evalEx(x)) * eHalf;
+        pts.push(`${xOf(x).toFixed(1)},${y.toFixed(1)}`);
+      }
+      this.svg.appendChild(svgEl('polyline', {
+        points: pts.join(' '),
+        fill: 'none',
+        stroke: '#4ade80',
+        'stroke-width': expanded ? 2.6 : 2.0,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        opacity: showE ? 1 : 0.28,
+      }));
+    }
+
+    if (expanded) {
+      const eZeroNote = q1 !== q2 ? `E_x(0) > 0` : 'E_x(0) = 0';
+      this.svg.appendChild(svgEl('text', {
+        x: xOf(0).toFixed(1),
+        y: q1 !== q2 ? eTop + 20 : eMid - 8,
+        'text-anchor': 'middle',
+        fill: '#86efac',
+        'font-size': 9.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, eZeroNote));
+    }
+
+    // 2. V(x) continuous softened Coulomb potential colored red (+V) and blue (-V)
+    const vTop = expanded ? 144 : 80;
+    const vBot = expanded ? 248 : 132;
+    const vMid = (vTop + vBot) * 0.5;
+    const vHalf = (vBot - vTop) * (expanded ? 0.42 : 0.44);
+    const vHeaderCol = q1 === q2 ? (q1 > 0 ? '#fb7185' : '#60a5fa') : '#fb7185';
+    drawGuides(vTop, vBot, vMid, 'V', showV, vHeaderCol, 'Electric Potential V(x)');
+
+    const evalV = (x) => {
+      const d1 = Math.hypot(x + sep, 0.26);
+      const d2 = Math.hypot(x - sep, 0.26);
+      return q1 / d1 + q2 / d2;
+    };
+    const vPeak = Math.max(1.5, Math.abs(evalV(-sep)), Math.abs(evalV(sep)));
+    const drawVChunk = (xStart, xEnd, color) => {
+      const pts = [];
+      const steps = expanded ? 48 : 34;
+      for (let i = 0; i <= steps; i++) {
+        const x = xStart + ((xEnd - xStart) * i) / steps;
+        const val = Math.max(-1, Math.min(1, evalV(x) / vPeak));
+        const y = vMid - val * vHalf;
+        pts.push(`${xOf(x).toFixed(1)},${y.toFixed(1)}`);
+      }
+      this.svg.appendChild(svgEl('polyline', {
+        points: pts.join(' '),
+        fill: 'none',
+        stroke: color,
+        'stroke-width': expanded ? 2.6 : 2.1,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        opacity: showV ? 1 : 0.28,
+      }));
+    };
+
+    if (q1 !== q2) {
+      drawVChunk(-xSpan, 0, q1 > 0 ? '#fb7185' : '#60a5fa');
+      drawVChunk(0, xSpan, q2 > 0 ? '#fb7185' : '#60a5fa');
+      this.svg.appendChild(svgEl('circle', {
+        cx: xOf(0).toFixed(1),
+        cy: vMid.toFixed(1),
+        r: expanded ? 3.2 : 2.4,
+        fill: '#e2e8f0',
+        opacity: showV ? 0.92 : 0.28,
+      }));
+    } else {
+      drawVChunk(-xSpan, xSpan, q1 > 0 ? '#fb7185' : '#60a5fa');
+    }
+
+    const labelY = expanded ? 267 : 146;
+    const labels = [
+      { x: -sep, text: q1 > 0 ? 'q₁ (+)' : 'q₁ (−)', fill: q1 > 0 ? '#fb7185' : '#60a5fa' },
+      { x: 0, text: expanded ? 'Mid (0)' : '0', fill: '#94a3b8' },
+      { x: sep, text: q2 > 0 ? 'q₂ (+)' : 'q₂ (−)', fill: q2 > 0 ? '#fb7185' : '#60a5fa' },
+    ];
+    for (const item of labels) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOf(item.x).toFixed(1),
         y: labelY,
         'text-anchor': 'middle',
         fill: item.fill,

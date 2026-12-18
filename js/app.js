@@ -11,7 +11,7 @@ import {
   WireShape,
 } from './physics.js?v=11';
 import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=33';
-import { HollowSphereProfile } from './hollowProfile.js?v=10';
+import { HollowSphereProfile } from './hollowProfile.js?v=11';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=11';
@@ -265,11 +265,11 @@ function syncUiFromState(rendererExtra = null) {
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
-  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor);
+  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isTwoCharges);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
-  if (isHollowSphere || isCapacitor) {
+  if (isHollowSphere || isCapacitor || isTwoCharges) {
     hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
     btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
     btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
@@ -297,10 +297,18 @@ function syncUiFromState(rendererExtra = null) {
         state.showEquipotentials,
         state.hollowGraphExpanded
       );
-    } else {
+    } else if (isCapacitor) {
       hollowProfileTitle.textContent = 'Capacitor';
       hollowProfile.updateCapacitor(
         state.chargePolarity.sign,
+        state.showElectricField,
+        state.showEquipotentials,
+        state.hollowGraphExpanded
+      );
+    } else {
+      hollowProfileTitle.textContent = 'Two Static Charges';
+      hollowProfile.updateTwoCharges(
+        state.twoChargePair,
         state.showElectricField,
         state.showEquipotentials,
         state.hollowGraphExpanded
