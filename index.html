@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -55,6 +55,7 @@
             <option value="TOROID">Toroid</option>
             <option value="BAR_MAGNET">Bar Magnet</option>
             <option value="HOLLOW_SPHERE">Concentric Spheres</option>
+            <option value="FLAT_DISK">Flat Disk</option>
             <option value="POINT_CHARGE">Single Charge</option>
             <option value="TWO_CHARGES">Two Static Charges</option>
           </select>
@@ -135,6 +136,15 @@
       </div>
 
       <div id="hud-controls-body" class="hud-controls-body">
+        <!-- View Mode (3D vs 2D Cutout for all shapes) -->
+      <div id="view-mode-row" class="inline-row">
+        <span class="control-label">View</span>
+        <div class="pill-group" role="group" aria-label="View Mode">
+          <button class="view-mode-btn active" data-view-mode="3D" type="button">3D</button>
+          <button class="view-mode-btn" data-view-mode="2D" type="button">2D Cutout</button>
+        </div>
+      </div>
+
         <!-- Field Visibility Toggles -->
       <div class="toggle-row">
         <label class="field-toggle green-toggle">
@@ -265,14 +275,6 @@
       <!-- Concentric Spheres Controls (shown only in Concentric Spheres mode) -->
       <div id="concentric-spheres-panel" class="particle-panel hidden">
         <div class="inline-row">
-          <span class="control-label">View</span>
-          <div class="pill-group" role="group" aria-label="Concentric Spheres View Mode">
-            <button class="concentric-view-btn" data-concentric-view="3D" type="button">3D Shells</button>
-            <button class="concentric-view-btn active" data-concentric-view="2D" type="button">2D Cross-Section</button>
-          </div>
-        </div>
-
-        <div class="inline-row">
           <span class="control-label">Concentric Shells</span>
           <div class="pill-group" role="group" aria-label="Number of Concentric Spheres">
             <button class="sphere-count-btn" data-spheres="1" type="button">1</button>
@@ -350,6 +352,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=25"></script>
+  <script type="module" src="js/app.js?v=28"></script>
 </body>
 </html>

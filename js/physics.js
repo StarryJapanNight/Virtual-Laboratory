@@ -20,9 +20,13 @@ export const WireShape = {
   TOROID: 'TOROID',
   BAR_MAGNET: 'BAR_MAGNET',
   HOLLOW_SPHERE: 'HOLLOW_SPHERE',
+  FLAT_DISK: 'FLAT_DISK',
   POINT_CHARGE: 'POINT_CHARGE',
   TWO_CHARGES: 'TWO_CHARGES',
 };
+
+export const FLAT_DISK_RADIUS = 1.45;
+export const FLAT_DISK_HALF_THICKNESS = 0.045;
 
 export const CONCENTRIC_SHELLS = [
   { rIn: 0.44, rOut: 0.60 },

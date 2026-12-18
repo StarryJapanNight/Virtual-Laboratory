@@ -1,4 +1,4 @@
-import { TWO_PI, WireShape } from './physics.js';
+import { FLAT_DISK_HALF_THICKNESS, FLAT_DISK_RADIUS, TWO_PI, WireShape } from './physics.js?v=8';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -367,27 +367,17 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
   const numAz = Math.max(4, Math.min(10, Math.round(6 * (0.65 + 0.35 * density))));
   if (shape === WireShape.TOROID) {
     // High-resolution internal toroidal core seeds spanning inner (stronger 1/r) to outer (weaker) core
-    const coreSeeds = density >= 1.6
-      ? [
-          { r: 1.01, y: 0 },
-          { r: 1.13, y: 0 },
-          { r: 1.25, y: 0 },
-          { r: 1.37, y: 0 },
-          { r: 1.49, y: 0 },
-          { r: 1.15, y: 0.17 },
-          { r: 1.35, y: 0.17 },
-          { r: 1.15, y: -0.17 },
-          { r: 1.35, y: -0.17 },
-        ]
-      : density <= 0.7
-        ? [{ r: 1.10, y: 0 }, { r: 1.25, y: 0 }, { r: 1.40, y: 0 }]
-        : [
-            { r: 1.03, y: 0 },
-            { r: 1.25, y: 0 },
-            { r: 1.47, y: 0 },
-            { r: 1.25, y: 0.18 },
-            { r: 1.25, y: -0.18 },
-          ];
+    const coreSeeds = [
+      { r: 0.97, y: 0 },
+      { r: 1.11, y: 0 },
+      { r: 1.25, y: 0 },
+      { r: 1.39, y: 0 },
+      { r: 1.53, y: 0 },
+      { r: 1.15, y: 0.17 },
+      { r: 1.35, y: 0.17 },
+      { r: 1.15, y: -0.17 },
+      { r: 1.35, y: -0.17 },
+    ];
     for (const cs of coreSeeds) {
       const seed = { x: cs.r, y: cs.y, z: 0 };
       const pts = integrateStreamline(seed, evalB, 0.045, 250, 2.2, 1.0, segs, wireRadius * 0.9, true);
@@ -395,15 +385,13 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
         const first = pts[0];
         const last = pts[pts.length - 1];
         const closedLoop = Math.hypot(last.x - first.x, last.y - first.y, last.z - first.z) < 0.16;
-        bLines.push({ pts, closed: closedLoop, totalLen: annotateArcLengths(pts) });
+        bLines.push({ pts, closed: closedLoop, totalLen: annotateArcLengths(pts), inPlane2D: Math.abs(cs.y) < 1e-4 });
       }
     }
   } else {
     const bRadiiSeeds = shape === WireShape.LOOP
-      ? (density >= 1.6 ? [0.25, 0.62, 0.94] : density <= 0.7 ? [0.45] : [0.32, 0.80])
-      : (density >= 1.6 ? [0.24, 0.48, 0.72] : density <= 0.7 ? [0.42] : [0.32, 0.62]);
-    if (vol >= 1.35) bRadiiSeeds.unshift(shape === WireShape.LOOP ? 0.16 : 0.15);
-    if (vol >= 1.9) bRadiiSeeds.unshift(shape === WireShape.LOOP ? 0.09 : 0.08);
+      ? [0.09, 0.16, 0.32, 0.80]
+      : [0.08, 0.15, 0.32, 0.62];
 
     const bMaxSteps = Math.round(165 * vol * 1.45);
     const bMaxR = 4.0 * vol;
@@ -415,9 +403,16 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
         const line = buildBidirectionalLine(seed, evalB, 0.11, bMaxSteps, bMaxR, bMaxY, segs, wireRadius * 0.9);
         if (line.pts.length >= 6) {
           line.totalLen = annotateArcLengths(line.pts);
+          line.inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
           bLines.push(line);
         }
       }
+    }
+    const axisLine = buildBidirectionalLine({ x: 0, y: 0, z: 0 }, evalB, 0.11, bMaxSteps, bMaxR, bMaxY, segs, wireRadius * 0.9);
+    if (axisLine.pts.length >= 6) {
+      axisLine.totalLen = annotateArcLengths(axisLine.pts);
+      axisLine.inPlane2D = true;
+      bLines.push(axisLine);
     }
   }
 
@@ -429,7 +424,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
   if (shape === WireShape.TOROID) {
     const majorR = 1.25;
     const minorR = 0.42;
-    const poloidalAngles = density >= 1.6 ? [-1.5, -0.75, 0, 0.75, 1.5] : [-1.25, -0.4, 0.4, 1.25];
+    const poloidalAngles = [-1.25, -0.4, 0, 0.4, 1.25, Math.PI];
     for (let ai = 0; ai < eAz; ai++) {
       const phi = (TWO_PI * ai) / eAz;
       const cx = Math.cos(phi), sz = -Math.sin(phi);
@@ -440,7 +435,8 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
         const pts = integrateStreamline(seed, evalE, 0.11, Math.round(18 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
-          eLines.push({ pts, closed: false, totalLen });
+          const inPlane2D = Math.abs(alpha) < 1e-4 || Math.abs(Math.abs(alpha) - Math.PI) < 1e-4;
+          eLines.push({ pts, closed: false, totalLen, inPlane2D });
         }
       }
     }
@@ -457,7 +453,7 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
         const pts = integrateStreamline(seed, evalE, 0.11, Math.round(22 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
-          eLines.push({ pts, closed: false, totalLen });
+          eLines.push({ pts, closed: false, totalLen, inPlane2D: Math.abs(Math.sin(phi)) < 1e-4 });
         }
       }
     }
@@ -470,13 +466,13 @@ export function buildCurvedShapeFieldData(shape, densityScale, currentMagNorm, v
       const pTurn = points[baseIdx];
       const rad = Math.hypot(pTurn.x, pTurn.z) || 1;
       for (let ai = 0; ai < eAz; ai++) {
-        const phi = (TWO_PI * ai) / eAz + ti * 0.35;
+        const phi = (TWO_PI * ai) / eAz;
         const ux = Math.cos(phi), uz = -Math.sin(phi);
         const seed = { x: (rad + wireRadius + 0.10) * ux, y: pTurn.y, z: (rad + wireRadius + 0.10) * uz };
         const pts = integrateStreamline(seed, evalE, 0.11, Math.round(18 * vol), eMaxR, eMaxY, segs, wireRadius * 0.95, false);
         if (pts.length >= 4) {
           const totalLen = annotateArcLengths(pts);
-          eLines.push({ pts, closed: false, totalLen });
+          eLines.push({ pts, closed: false, totalLen, inPlane2D: Math.abs(Math.sin(phi)) < 1e-4 });
         }
       }
     }
@@ -683,7 +679,7 @@ export function buildTwoChargesFieldData(pairType, densityScale, volumeScale = 1
         };
         const pts = traceChargeLine(seed, traceSign);
         if (pts.length >= 4) {
-          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts) });
+          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D: Math.abs(Math.sin(phi)) < 1e-4 });
         }
       }
     }
@@ -868,18 +864,8 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
   const insideMagnet = (x, y, z) => Math.abs(x) < halfW && Math.abs(y) < halfH && Math.abs(z) < halfD;
 
   const bLines = [];
-  const numAz = Math.max(4, Math.min(7, Math.round(4.5 * (0.65 + 0.35 * density))));
-  const baseSideRadii = density >= 1.6
-    ? [0.92, 1.32, 1.74, 2.16]
-    : density <= 0.7
-      ? [1.15, 1.78]
-      : [1.02, 1.52, 2.02];
-  const sideRadii = [...baseSideRadii];
-  const maxOuterSideR = baseSideRadii[baseSideRadii.length - 1] * vol;
-  const extraStep = density >= 1.6 ? 0.58 : 0.72;
-  for (let rExtra = baseSideRadii[baseSideRadii.length - 1] + extraStep; rExtra <= maxOuterSideR + 0.05; rExtra += extraStep) {
-    sideRadii.push(Math.round(rExtra * 100) / 100);
-  }
+  const numAz = 6;
+  const sideRadii = [1.02, 1.52, 2.02, 2.74, 3.46, 4.18, 4.90];
 
   const maxSteps = Math.round(220 * vol * 1.45);
   const maxR = 4.2 * vol;
@@ -888,11 +874,12 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
   // Clean 3D closed dipole loops exiting top N (+Y), arching widely around magnet, and entering bottom S (-Y)
   for (const rs of sideRadii) {
     for (let ai = 0; ai < numAz; ai++) {
-      const phi = (TWO_PI * ai) / numAz + 0.45;
+      const phi = (TWO_PI * ai) / numAz;
       const seed = { x: rs * Math.cos(phi), y: 0, z: -rs * Math.sin(phi) };
       const line = buildBidirectionalLine(seed, evalB, 0.085, maxSteps, maxR, maxY, segs, 0, insideMagnet);
       if (line.pts.length >= 6) {
         line.totalLen = annotateArcLengths(line.pts);
+        line.inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
         bLines.push(line);
       }
     }
@@ -902,12 +889,13 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
   const poleAz = 4;
   const poleSteps = Math.round(15 * vol);
   for (let ai = 0; ai < poleAz; ai++) {
-    const phi = (TWO_PI * ai) / poleAz + 0.45;
+    const phi = (TWO_PI * ai) / poleAz;
+    const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
     const pr = 0.11;
     const seedN = { x: pr * Math.cos(phi), y: halfH + 0.04, z: -pr * Math.sin(phi) };
     const ptsN = integrateStreamline(seedN, evalB, 0.085, poleSteps, maxR, maxY, segs, 0, false, insideMagnet);
     if (ptsN.length >= 4) {
-      bLines.push({ pts: ptsN, closed: false, totalLen: annotateArcLengths(ptsN) });
+      bLines.push({ pts: ptsN, closed: false, totalLen: annotateArcLengths(ptsN), inPlane2D });
     }
 
     const seedS = { x: pr * Math.cos(phi), y: -(halfH + 0.04), z: -pr * Math.sin(phi) };
@@ -928,14 +916,14 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
     );
     ptsS.reverse();
     if (ptsS.length >= 4) {
-      bLines.push({ pts: ptsS, closed: false, totalLen: annotateArcLengths(ptsS) });
+      bLines.push({ pts: ptsS, closed: false, totalLen: annotateArcLengths(ptsS), inPlane2D });
     }
   }
 
   // Central polar axis exiting N and entering S
   const axisSteps = Math.round(13 * vol);
   const axisN = integrateStreamline({ x: 0, y: halfH + 0.04, z: 0 }, evalB, 0.085, axisSteps, maxR, maxY, segs, 0, false, insideMagnet);
-  if (axisN.length >= 4) bLines.push({ pts: axisN, closed: false, totalLen: annotateArcLengths(axisN) });
+  if (axisN.length >= 4) bLines.push({ pts: axisN, closed: false, totalLen: annotateArcLengths(axisN), inPlane2D: true });
 
   const axisS = integrateStreamline(
     { x: 0, y: -(halfH + 0.04), z: 0 },
@@ -953,8 +941,127 @@ export function buildBarMagnetFieldData(densityScale, volumeScale = 1.0) {
     insideMagnet
   );
   axisS.reverse();
-  if (axisS.length >= 4) bLines.push({ pts: axisS, closed: false, totalLen: annotateArcLengths(axisS) });
+  if (axisS.length >= 4) bLines.push({ pts: axisS, closed: false, totalLen: annotateArcLengths(axisS), inPlane2D: true });
 
   normalizeFieldLines(bLines);
   return { bLines, eLines: [], bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [] };
+}
+
+export function buildFlatDiskFieldData(volumeScale = 2.5) {
+  const vol = Math.max(1.0, Math.min(2.5, volumeScale));
+  const R = FLAT_DISK_RADIUS;
+  const rings = 10;
+  const ringAz = 24;
+  const diskSamples = [];
+  let sumWeight = 0;
+  for (let ri = 0; ri < rings; ri++) {
+    sumWeight += (ri + 0.5) / rings;
+  }
+  for (let ri = 0; ri < rings; ri++) {
+    const r = (R * (ri + 0.5)) / rings;
+    const w = ((ri + 0.5) / rings / sumWeight) / ringAz;
+    for (let ai = 0; ai < ringAz; ai++) {
+      const th = (TWO_PI * ai) / ringAz;
+      diskSamples.push({ x: r * Math.cos(th), z: -r * Math.sin(th), w });
+    }
+  }
+
+  const softSq = 0.028;
+  const scaleE = 4.6;
+  const evalE = (x, y, z) => {
+    let ex = 0, ey = 0, ez = 0;
+    for (let i = 0; i < diskSamples.length; i++) {
+      const p = diskSamples[i];
+      const rx = x - p.x;
+      const ry = y;
+      const rz = z - p.z;
+      const d2 = rx * rx + ry * ry + rz * rz + softSq;
+      const inv = (p.w * scaleE) / (d2 * Math.sqrt(d2));
+      ex += rx * inv;
+      ey += ry * inv;
+      ez += rz * inv;
+    }
+    return { x: ex, y: ey, z: ez, mag: Math.hypot(ex, ey, ez) };
+  };
+
+  const evalV = (x, y, z) => {
+    let v = 0;
+    for (let i = 0; i < diskSamples.length; i++) {
+      const p = diskSamples[i];
+      const rx = x - p.x;
+      const ry = y;
+      const rz = z - p.z;
+      v += p.w / Math.sqrt(rx * rx + ry * ry + rz * rz + softSq);
+    }
+    return v;
+  };
+
+  const insideDisk = (x, y, z) => Math.hypot(x, z) < R + 0.02 && Math.abs(y) < FLAT_DISK_HALF_THICKNESS + 0.02;
+
+  const eLines = [];
+  const eAz = 12;
+  const seedRadii = [0.24, 0.58, 0.92, 1.22, 1.40];
+  const maxSteps = Math.round(24 * vol);
+  const maxR = 2.6 * vol;
+  const maxY = 2.35 * vol;
+
+  for (const rs of seedRadii) {
+    for (let ai = 0; ai < eAz; ai++) {
+      const phi = (TWO_PI * ai) / eAz;
+      const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
+      const cx = Math.cos(phi), sz = -Math.sin(phi);
+      for (const ySign of [1, -1]) {
+        const seed = { x: rs * cx, y: ySign * (FLAT_DISK_HALF_THICKNESS + 0.045), z: rs * sz };
+        const pts = integrateStreamline(seed, evalE, 0.10, maxSteps, maxR, maxY, [], 0, false, insideDisk);
+        if (pts.length >= 4) {
+          eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+        }
+      }
+    }
+  }
+
+  for (const ySign of [1, -1]) {
+    const pts = integrateStreamline({ x: 0, y: ySign * (FLAT_DISK_HALF_THICKNESS + 0.045), z: 0 }, evalE, 0.10, maxSteps, maxR, maxY, [], 0, false, insideDisk);
+    if (pts.length >= 4) {
+      eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D: true });
+    }
+  }
+
+  for (let ai = 0; ai < eAz; ai++) {
+    const phi = (TWO_PI * ai) / eAz;
+    const inPlane2D = Math.abs(Math.sin(phi)) < 1e-4;
+    const seed = { x: (R + 0.08) * Math.cos(phi), y: 0, z: -(R + 0.08) * Math.sin(phi) };
+    const pts = integrateStreamline(seed, evalE, 0.10, maxSteps, maxR, maxY, [], 0, false, insideDisk);
+    if (pts.length >= 4) {
+      eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
+    }
+  }
+
+  normalizeFieldLines(eLines);
+
+  const nr = 38;
+  const ny = 48;
+  const rMax = 3.2;
+  const yMax = 3.1;
+  const rVals = Array.from({ length: nr }, (_, i) => (rMax * i) / (nr - 1));
+  const yVals = Array.from({ length: ny }, (_, j) => -yMax + (2 * yMax * j) / (ny - 1));
+  const vGrid = new Float32Array(nr * ny);
+  let maxV = 0;
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nr; i++) {
+      const val = evalV(rVals[i], yVals[j], 0);
+      vGrid[j * nr + i] = val;
+      if (val > maxV) maxV = val;
+    }
+  }
+  const vIsoshells = [];
+  const levels = [0.34, 0.50, 0.68, 0.86];
+  levels.forEach((frac, idx) => {
+    const contourSegs = extractContourSegments(vGrid, rVals, yVals, maxV * frac);
+    if (contourSegs.length > 0) {
+      vIsoshells.push({ magNorm: 0.35 + 0.65 * (idx / (levels.length - 1)), contourSegs });
+    }
+  });
+
+  return { bLines: [], eLines, bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells };
 }

@@ -1,4 +1,4 @@
-import { WireShape } from './physics.js';
+import { WireShape } from './physics.js?v=8';
 
 export const SHAPE_OPTIONS = [
   {
@@ -86,6 +86,22 @@ export const SHAPE_OPTIONS = [
         <circle cx="19" cy="13" r="3.6" fill="rgba(245,56,61,0.28)" stroke="#fb7185" stroke-width="1.5"/>
         <line x1="29.6" y1="13" x2="35" y2="13" stroke="#4ade80" stroke-width="1.4" stroke-linecap="round"/>
         <line x1="3" y1="13" x2="8.4" y2="13" stroke="#4ade80" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    `,
+  },
+  {
+    id: WireShape.FLAT_DISK,
+    label: 'Flat Disk',
+    hint: 'Charged thin disk · E flares at edges',
+    svg: `
+      <svg viewBox="0 0 38 26" aria-hidden="true">
+        <line x1="19" y1="2.5" x2="19" y2="9.5" stroke="#4ade80" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="19" y1="16.5" x2="19" y2="23.5" stroke="#4ade80" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M11 10.2 Q9.5 5 6.5 3.5 M27 10.2 Q28.5 5 31.5 3.5 M11 15.8 Q9.5 21 6.5 22.5 M27 15.8 Q28.5 21 31.5 22.5" fill="none" stroke="#4ade80" stroke-width="1.2" stroke-linecap="round"/>
+        <ellipse cx="19" cy="13" rx="12.5" ry="4.2" fill="rgba(245,56,61,0.45)" stroke="#fca5a5" stroke-width="1.2"/>
+        <circle cx="13" cy="13" r="1.15" fill="#fff"/>
+        <circle cx="19" cy="13" r="1.15" fill="#fff"/>
+        <circle cx="25" cy="13" r="1.15" fill="#fff"/>
       </svg>
     `,
   },

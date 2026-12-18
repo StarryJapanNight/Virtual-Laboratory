@@ -779,7 +779,7 @@ h1 {
   right: 0;
   left: 0;
   z-index: 40;
-  max-height: 360px;
+  max-height: 430px;
   overflow-y: auto;
   padding: 5px;
   border-radius: 12px;
@@ -1181,6 +1181,7 @@ input[type="range"] {
 }
 
 .sphere-count-btn,
+.view-mode-btn,
 .concentric-view-btn {
   min-width: 34px;
   padding: 4px 10px;
@@ -1194,6 +1195,7 @@ input[type="range"] {
 }
 
 .sphere-count-btn.active,
+.view-mode-btn.active,
 .concentric-view-btn.active {
   background: rgba(34, 211, 238, 0.22);
   border-color: var(--cyan);

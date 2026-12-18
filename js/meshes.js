@@ -1,4 +1,4 @@
-import { TWO_PI } from './physics.js';
+import { TWO_PI } from './physics.js?v=8';
 
 function addVertex(out, x, y, z, nx, ny, nz) {
   out.push(x, y, z, nx, ny, nz);
@@ -421,6 +421,20 @@ export function buildCircleLineMeshXY(gl, radius = 1.0, segments = 72) {
       radius * Math.cos(a0), radius * Math.sin(a0), 0,
       radius * Math.cos(a1), radius * Math.sin(a1), 0
     );
+  }
+  return uploadVbo(gl, out, 3);
+}
+
+export function buildContourLineMeshXY(gl, contourSegments, rotateToXAxis = false, zPlane = 0.008) {
+  const out = [];
+  for (const seg of contourSegments) {
+    if (rotateToXAxis) {
+      out.push(seg.y0, seg.r0, zPlane, seg.y1, seg.r1, zPlane);
+      out.push(seg.y0, -seg.r0, zPlane, seg.y1, -seg.r1, zPlane);
+    } else {
+      out.push(seg.r0, seg.y0, zPlane, seg.r1, seg.y1, zPlane);
+      out.push(-seg.r0, seg.y0, zPlane, -seg.r1, seg.y1, zPlane);
+    }
   }
   return uploadVbo(gl, out, 3);
 }

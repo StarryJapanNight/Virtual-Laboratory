@@ -79,6 +79,17 @@ export function setRotateZMinus90(m) {
   m[15] = 1;
 }
 
+export function setRotateXMinus90Scale(m, tx, ty, tz, sx, sy, sz) {
+  m.fill(0);
+  m[0] = sx;
+  m[6] = -sy;
+  m[9] = sz;
+  m[12] = tx;
+  m[13] = ty;
+  m[14] = tz;
+  m[15] = 1;
+}
+
 export function invertMat4(out, a) {
   const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
   const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];

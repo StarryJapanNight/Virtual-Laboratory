@@ -9,12 +9,12 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=18';
+} from './physics.js?v=8';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=21';
 import { HollowSphereProfile } from './hollowProfile.js?v=7';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=8';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);
@@ -32,6 +32,7 @@ const state = {
   magnetOrientation: MagnetOrientation.NORTH_UP,
   concentricSphereCount: 3,
   concentricCharges: [2, -3, 1],
+  viewMode: '3D',
   concentricViewMode: '2D',
   hollowGraphExpanded: false,
   controlsMinimized: false,
@@ -245,12 +246,16 @@ function syncUiFromState() {
   const isTwoCharges = state.wireShape === WireShape.TWO_CHARGES;
   const isBarMagnet = state.wireShape === WireShape.BAR_MAGNET;
   const isHollowSphere = state.wireShape === WireShape.HOLLOW_SPHERE;
+  const isFlatDisk = state.wireShape === WireShape.FLAT_DISK;
   if (isBarMagnet) {
     state.showElectricField = false;
   }
-  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere;
+  const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk;
+  document.querySelectorAll('.view-mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
+  });
   toggleE.closest('.field-toggle').classList.toggle('hidden', isBarMagnet);
-  singlePolarityRow.classList.toggle('hidden', !isPointCharge);
+  singlePolarityRow.classList.toggle('hidden', !isPointCharge && !isFlatDisk);
   pairPolarityRow.classList.toggle('hidden', !isTwoCharges);
   magnetPolarityRow.classList.toggle('hidden', !isBarMagnet);
   barMagnetParticlePanel.classList.toggle('hidden', !isBarMagnet);
@@ -264,9 +269,6 @@ function syncUiFromState() {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
   if (isHollowSphere) {
-    document.querySelectorAll('.concentric-view-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.concentricView === state.concentricViewMode);
-    });
     document.querySelectorAll('.sphere-count-btn').forEach((btn) => {
       btn.classList.toggle('active', parseInt(btn.dataset.spheres, 10) === state.concentricSphereCount);
     });
@@ -329,9 +331,11 @@ function syncUiFromState() {
       : (driftDir > 0.05 ? 'CCW' : driftDir < -0.05 ? 'CW' : 'at rest');
   carrierLabel.textContent = isPointCharge
     ? `Single Charge (${driftArrow})`
-    : isHollowSphere
-      ? 'Shell Charge (Q)'
-      : `Flowing Charges (${driftArrow})`;
+    : isFlatDisk
+      ? 'Disk Charge'
+      : isHollowSphere
+        ? 'Shell Charge (Q)'
+        : `Flowing Charges (${driftArrow})`;
 
   const speedDir = state.chargeSpeed > 0.05 ? '↑ +Y' : state.chargeSpeed < -0.05 ? '↓ -Y' : 'At Rest';
   const speedPrefix = state.chargeSpeed >= 0 ? '+' : '';
@@ -373,6 +377,22 @@ function syncUiFromState() {
     } else {
       renderFormulaLine(readoutCarriers, '', 'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.');
     }
+  } else if (state.wireShape === WireShape.FLAT_DISK) {
+    const eDir = state.chargePolarity.id === 'POSITIVE' ? 'away from disk' : 'toward disk';
+    renderFormulaLine(readoutB, '\\mathbf{B} = 0', '(static uniformly charged disk, v = 0)', 'B = 0  (static uniformly charged disk)');
+    renderFormulaLine(
+      readoutE,
+      'E_y = \\dfrac{\\sigma}{2\\varepsilon_0}\\!\\left(1 - \\dfrac{|y|}{\\sqrt{y^2 + R^2}}\\right)',
+      `(${eDir})`,
+      `E_y = (σ / 2ε₀)(1 − |y|/√(y²+R²))  (${eDir})`
+    );
+    renderFormulaLine(
+      readoutCarriers,
+      '',
+      state.chargePolarity.id === 'POSITIVE'
+        ? 'Red (+) surface charges create symmetric E pointing away from top and bottom faces.'
+        : 'Blue (−) surface charges create symmetric E pointing into top and bottom faces.'
+    );
   } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
     const qSlice = state.concentricCharges.slice(0, state.concentricSphereCount);
     let qRunning = 0;
@@ -535,6 +555,13 @@ function syncUiFromState() {
   if (state.showEquipotentials) {
     if (state.wireShape === WireShape.BAR_MAGNET) {
       renderFormulaLine(readoutV, 'V = 0', '(no electric field for bar magnet)', 'V = 0  (no electric field for bar magnet)');
+    } else if (state.wireShape === WireShape.FLAT_DISK) {
+      renderFormulaLine(
+        readoutV,
+        'V_y = \\dfrac{\\sigma}{2\\varepsilon_0}\\!\\left(\\sqrt{y^2 + R^2} - |y|\\right)',
+        '(equipotential contours wrap flat disk)',
+        'V_y = (σ / 2ε₀)(√(y²+R²) − |y|)'
+      );
     } else if (state.wireShape === WireShape.HOLLOW_SPHERE) {
       renderFormulaLine(
         readoutV,
@@ -572,7 +599,8 @@ function syncUiFromState() {
     magnetOrientation: state.magnetOrientation,
     concentricSphereCount: state.concentricSphereCount,
     concentricCharges: state.concentricCharges,
-    concentricViewMode: state.concentricViewMode,
+    viewMode: state.viewMode,
+    concentricViewMode: state.viewMode,
     wireShape: state.wireShape,
     visualizationMode: state.visualizationMode,
     showElectricField: state.showElectricField,
@@ -603,11 +631,18 @@ toggleV.addEventListener('change', () => {
 function applyShapeSelection(nextShape) {
   if (!optionMetaById.has(nextShape)) return;
   state.wireShape = nextShape;
+  state.viewMode = nextShape === WireShape.HOLLOW_SPHERE ? '2D' : '3D';
+  state.concentricViewMode = state.viewMode;
   if (state.wireShape === WireShape.POINT_CHARGE) {
     state.showElectricField = true;
     state.showMagneticField = true;
     state.showEquipotentials = true;
     state.chargeSpeed = 5.0;
+  } else if (state.wireShape === WireShape.FLAT_DISK) {
+    state.chargePolarity = ChargePolarity.POSITIVE;
+    state.showElectricField = true;
+    state.showMagneticField = false;
+    state.showEquipotentials = true;
   } else if (state.wireShape === WireShape.TWO_CHARGES) {
     state.showElectricField = true;
     state.showMagneticField = true;
@@ -616,7 +651,6 @@ function applyShapeSelection(nextShape) {
     state.showElectricField = true;
     state.showMagneticField = false;
     state.showEquipotentials = true;
-    state.concentricViewMode = '2D';
   } else {
     if (state.wireShape === WireShape.STRAIGHT) {
       state.currentAmps = 4.0;
@@ -736,10 +770,11 @@ btnClearParticles.addEventListener('click', () => {
   syncUiFromState();
 });
 
-document.querySelectorAll('.concentric-view-btn').forEach((btn) => {
+document.querySelectorAll('.view-mode-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const nextView = btn.dataset.concentricView;
-    if ((nextView === '2D' || nextView === '3D') && nextView !== state.concentricViewMode) {
+    const nextView = btn.dataset.viewMode;
+    if ((nextView === '2D' || nextView === '3D') && nextView !== state.viewMode) {
+      state.viewMode = nextView;
       state.concentricViewMode = nextView;
       syncUiFromState();
     }
