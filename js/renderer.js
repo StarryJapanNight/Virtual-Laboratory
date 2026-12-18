@@ -1141,8 +1141,9 @@ export class WireEmWebRenderer {
   drawMagneticStreamtubes(drawFlowPulses) {
     const s = this.state;
     const iMag = Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
+    const density = Math.max(0.5, Math.min(2.5, s.vectorDensityScale));
     const bDensity = this.effectiveMagneticDensity();
-    const yLevels = this.buildYLevels(bDensity);
+    const yLevels = this.buildYLevels(density);
     const radii = this.buildIsosurfaceRadii(bDensity);
 
     for (let ri = 0; ri < radii.length; ri++) {
@@ -1324,8 +1325,9 @@ export class WireEmWebRenderer {
     const sign = current >= 0 ? 1 : -1;
     const iMag = Math.max(0, Math.min(1, Math.abs(current) / 10));
     const iSizeFactor = 0.45 + 0.9 * iMag;
+    const density = Math.max(0.5, Math.min(2.5, this.state.vectorDensityScale));
     const bDensity = this.effectiveMagneticDensity();
-    const yLevels = this.buildYLevels(bDensity);
+    const yLevels = this.buildYLevels(density);
     const radii = this.buildIsosurfaceRadii(bDensity);
 
     for (let ri = 0; ri < radii.length; ri++) {
