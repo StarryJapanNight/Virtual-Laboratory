@@ -100,7 +100,6 @@ const btnToggleInfo = document.getElementById('btn-toggle-info');
 const carrierLabel = document.getElementById('carrier-label');
 const currentReadout = document.getElementById('current-readout');
 const speedReadout = document.getElementById('speed-readout');
-const zoomReadout = document.getElementById('zoom-readout');
 const sliderCurrent = document.getElementById('slider-current');
 const sliderSpeed = document.getElementById('slider-speed');
 const currentTicks = document.getElementById('current-ticks');
@@ -136,7 +135,6 @@ function populateSliderNotches(container) {
 
 populateSliderNotches(currentNotches);
 populateSliderNotches(speedNotches);
-const sliderZoom = document.getElementById('slider-zoom');
 const optionMetaById = new Map(SHAPE_OPTIONS.map((opt) => [opt.id, opt]));
 
 function setShapeMenuOpen(open) {
@@ -364,9 +362,6 @@ function syncUiFromState(rendererExtra = null) {
   const signPrefix = state.currentAmps >= 0 ? '+' : '';
   currentReadout.textContent = `${signPrefix}${state.currentAmps.toFixed(1)} A  ${currentDir}`;
   sliderCurrent.value = String(state.currentAmps);
-
-  zoomReadout.textContent = `${state.zoomFactor.toFixed(1)}×`;
-  sliderZoom.value = String(state.zoomFactor);
 
   pauseIcon.textContent = state.isPaused ? '▶' : '❚❚';
 
@@ -956,7 +951,6 @@ function applyZoom(newZoom) {
   syncUiFromState();
 }
 
-sliderZoom.addEventListener('input', () => applyZoom(parseFloat(sliderZoom.value)));
 document.getElementById('btn-zoom-out').addEventListener('click', () => applyZoom(state.zoomFactor - 0.2));
 document.getElementById('btn-zoom-in').addEventListener('click', () => applyZoom(state.zoomFactor + 0.2));
 

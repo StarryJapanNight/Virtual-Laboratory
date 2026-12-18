@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
@@ -147,12 +147,18 @@
       </div>
 
       <div id="hud-controls-body" class="hud-controls-body">
-        <!-- View Mode (3D vs 2D Cutout for all shapes) -->
+        <!-- View Mode (3D vs 2D Cutout) & Compact Zoom Buttons -->
       <div id="view-mode-row" class="inline-row">
-        <span class="control-label">View</span>
-        <div class="pill-group" role="group" aria-label="View Mode">
-          <button class="view-mode-btn active" data-view-mode="3D" type="button">3D</button>
-          <button class="view-mode-btn" data-view-mode="2D" type="button">2D Cutout</button>
+        <div class="view-mode-left">
+          <span class="control-label">View</span>
+          <div class="pill-group" role="group" aria-label="View Mode">
+            <button class="view-mode-btn active" data-view-mode="3D" type="button">3D</button>
+            <button class="view-mode-btn" data-view-mode="2D" type="button">2D Cutout</button>
+          </div>
+        </div>
+        <div class="zoom-compact-group" role="group" aria-label="Camera Zoom">
+          <button id="btn-zoom-out" class="mini-icon-btn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="btn-zoom-in" class="mini-icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
         </div>
       </div>
 
@@ -351,18 +357,10 @@
         </div>
       </div>
 
-      <!-- Camera Zoom Slider -->
-      <div class="zoom-row">
-        <span class="control-label">Zoom</span>
-        <button id="btn-zoom-out" class="mini-icon-btn" type="button" title="Zoom out" aria-label="Zoom out">−</button>
-        <input id="slider-zoom" type="range" min="0.25" max="2.4" step="0.05" value="1" />
-        <button id="btn-zoom-in" class="mini-icon-btn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-        <span id="zoom-readout" class="mono">1.0×</span>
-      </div>
       </div>
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=40"></script>
+  <script type="module" src="js/app.js?v=41"></script>
 </body>
 </html>

@@ -1094,11 +1094,17 @@ input[type="range"] {
   font-weight: 700;
 }
 
-.zoom-row {
-  display: flex;
+.view-mode-left {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+}
+
+.zoom-compact-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .mini-icon-btn {
@@ -1113,6 +1119,11 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.mini-icon-btn:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
 }
 
 #gl-canvas.drop-cursor {
