@@ -82,6 +82,7 @@ export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2.4;
 const MIN_MAGNETIC_STRENGTH = 0.06;
 const MIN_ELECTRIC_STRENGTH = 0.06;
+const SIM_BOX_HALF_EXTENT = 3.0;
 
 function buildBitReversedIndices(powerOfTwo) {
   const bits = Math.round(Math.log2(powerOfTwo));
@@ -3021,7 +3022,7 @@ export class WireEmWebRenderer {
     let y = oy + t * dy;
     let z = oz + t * dz;
 
-    const maxR = 2.85;
+    const maxR = 2.7;
     const r = Math.hypot(x, y, z);
     if (r > maxR) {
       const s = maxR / r;
@@ -3213,8 +3214,8 @@ export class WireEmWebRenderer {
     const h = dt / subSteps;
     const halfH = 0.5 * h;
 
-    for (const p of this.droppedParticles) {
-      if (p.escaped) continue;
+    for (let pi = this.droppedParticles.length - 1; pi >= 0; pi--) {
+      const p = this.droppedParticles[pi];
       for (let step = 0; step < subSteps; step++) {
         const k1 = this.computeBarMagnetParticleForce(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.sign);
 
@@ -3319,14 +3320,12 @@ export class WireEmWebRenderer {
         }
       }
 
-      if (Math.hypot(p.x, p.y, p.z) > 7.5) {
-        p.escaped = true;
-        p.vx = 0;
-        p.vy = 0;
-        p.vz = 0;
-        p.fx = 0;
-        p.fy = 0;
-        p.fz = 0;
+      if (
+        Math.abs(p.x) > SIM_BOX_HALF_EXTENT ||
+        Math.abs(p.y) > SIM_BOX_HALF_EXTENT ||
+        Math.abs(p.z) > SIM_BOX_HALF_EXTENT
+      ) {
+        this.droppedParticles.splice(pi, 1);
       }
     }
   }

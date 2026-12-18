@@ -9,7 +9,7 @@ import {
   VisualizationMode,
   WireShape,
 } from './physics.js?v=18';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=51';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=52';
 import { HollowSphereProfile } from './hollowProfile.js?v=23';
 import { RightHandRuleAxes } from './rhrAxes.js?v=3';
 import { renderFormulaLine, renderMathEl, renderStaticMathElements } from './mathRender.js';
@@ -1247,11 +1247,32 @@ canvas.addEventListener(
 );
 
 // Initial sync & animation loop
+let lastRenderedParticleCount = -1;
 syncUiFromState();
 
 function loop(nowMs) {
   renderer.render(nowMs);
   renderer.renderParticleVectorLabels(labelCanvas);
+  const particleCount = renderer.getDroppedParticleCount();
+  if (particleCount !== lastRenderedParticleCount) {
+    lastRenderedParticleCount = particleCount;
+    btnClearParticles.textContent = `Clear (${particleCount})`;
+    if (particleCount === 0 && !infoCard.classList.contains('hidden')) {
+      if (state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+        renderFormulaLine(
+          readoutCarriers,
+          '',
+          'Click inside the magnetic bottle (or "+ Drop") to launch a test charge.'
+        );
+      } else if (state.wireShape === WireShape.BAR_MAGNET) {
+        renderFormulaLine(
+          readoutCarriers,
+          '',
+          'Click anywhere in the 3D scene (or "+ Drop") to release a test charge.'
+        );
+      }
+    }
+  }
   if (state.wireShape === WireShape.POINT_CHARGE) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
