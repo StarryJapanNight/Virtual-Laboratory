@@ -1,4 +1,4 @@
-import { TWO_PI } from './physics.js?v=15';
+import { TWO_PI } from './physics.js?v=16';
 
 function addVertex(out, x, y, z, nx, ny, nz) {
   out.push(x, y, z, nx, ny, nz);
@@ -337,6 +337,35 @@ export function buildRevolvedSurfaceMesh(gl, contourSegments, radialSegments = 3
     }
   }
   return uploadVbo(gl, out, 6);
+}
+
+export function buildRevolvedWireframeMesh(gl, contourSegments, lonCount = 16, ringSubdivs = 48) {
+  if (!contourSegments || contourSegments.length === 0) return null;
+  const out = [];
+  for (let li = 0; li < lonCount; li++) {
+    const a = (TWO_PI * li) / lonCount;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    for (const seg of contourSegments) {
+      out.push(seg.r0 * c, seg.y0, seg.r0 * s, seg.r1 * c, seg.y1, seg.r1 * s);
+    }
+  }
+  const ringTarget = 9;
+  const segCount = contourSegments.length;
+  const ringIndices = new Set([0, segCount]);
+  for (let k = 1; k < ringTarget - 1; k++) {
+    ringIndices.add(Math.round((k * segCount) / (ringTarget - 1)));
+  }
+  for (const idx of ringIndices) {
+    const r = idx < segCount ? contourSegments[idx].r0 : contourSegments[segCount - 1].r1;
+    const y = idx < segCount ? contourSegments[idx].y0 : contourSegments[segCount - 1].y1;
+    for (let k = 0; k < ringSubdivs; k++) {
+      const a0 = (TWO_PI * k) / ringSubdivs;
+      const a1 = (TWO_PI * (k + 1)) / ringSubdivs;
+      out.push(r * Math.cos(a0), y, r * Math.sin(a0), r * Math.cos(a1), y, r * Math.sin(a1));
+    }
+  }
+  return uploadVbo(gl, out, 3);
 }
 
 export function buildBoxMesh(gl) {

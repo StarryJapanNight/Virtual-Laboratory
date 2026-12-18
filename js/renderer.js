@@ -15,7 +15,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=33';
+} from './fieldSolver.js?v=34';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -30,6 +30,7 @@ import {
   buildOpenCylinderArcMesh,
   buildOpenCylinderMesh,
   buildRevolvedSurfaceMesh,
+  buildRevolvedWireframeMesh,
   buildSphereMesh,
   buildTorusRingMesh,
   buildTubeMeshFromPath,
@@ -38,7 +39,7 @@ import {
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=14';
+} from './meshes.js?v=15';
 import {
   BOTTLE_COIL_HALF_GAP,
   BOTTLE_COIL_RADIUS,
@@ -71,7 +72,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=15';
+} from './physics.js?v=16';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -633,6 +634,19 @@ export class WireEmWebRenderer {
     if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
       this.drawDroppedParticleTrails();
     }
+    if (s.wireShape === WireShape.MAGNETIC_BOTTLE && this.curvedCache) {
+      const bottleLineMesh = is2D ? this.curvedCache.bottleSurface2DMesh : this.curvedCache.bottleSurfaceWireMesh;
+      if (bottleLineMesh) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bottleLineMesh.vbo);
+        gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
+        setIdentity(this.modelMatrix);
+        multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
+        gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
+        gl.uniform4f(this.lineShader.uColor, 0.36, 0.78, 0.98, is2D ? 0.5 : 0.28);
+        gl.lineWidth(is2D ? 1.8 : 1.2);
+        gl.drawArrays(gl.LINES, 0, bottleLineMesh.vertexCount);
+      }
+    }
     gl.disableVertexAttribArray(this.lineShader.aPosition);
 
     this.useLitProgram(camX, camY, camZ);
@@ -645,6 +659,12 @@ export class WireEmWebRenderer {
       this.drawChargeShells(charges);
       if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
         this.drawHoverDropGhost();
+      }
+      if (s.wireShape === WireShape.MAGNETIC_BOTTLE && !is2D && this.curvedCache && this.curvedCache.bottleSurfaceMesh) {
+        gl.disable(gl.CULL_FACE);
+        this.bindLitMesh(this.curvedCache.bottleSurfaceMesh);
+        setIdentity(this.modelMatrix);
+        this.drawLitMesh(this.curvedCache.bottleSurfaceMesh, 0.24, 0.70, 0.98, 0.11, 0.28);
       }
 
       if (s.showEquipotentials) {
@@ -968,6 +988,8 @@ export class WireEmWebRenderer {
       setTranslateScale(this.modelMatrix, 0, bottomY + 2.25, 0, wireScaleY, 1, wireScaleY);
     } else if (this.state.wireShape === WireShape.CYLINDRICAL_CAPACITOR) {
       setTranslateScale(this.modelMatrix, 0, -0.55, 0, 1, 1, 1);
+    } else if (this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      setTranslateScale(this.modelMatrix, 0, -0.35, 0, 1, 1, 1);
     } else {
       setIdentity(this.modelMatrix);
     }
@@ -1905,10 +1927,26 @@ export class WireEmWebRenderer {
       return out;
     };
 
+    const bottleSurfaceMesh =
+      data.bottleSurfaceSegs && data.bottleSurfaceSegs.length > 0
+        ? buildRevolvedSurfaceMesh(gl, data.bottleSurfaceSegs, 48)
+        : null;
+    const bottleSurfaceWireMesh =
+      data.bottleSurfaceSegs && data.bottleSurfaceSegs.length > 0
+        ? buildRevolvedWireframeMesh(gl, data.bottleSurfaceSegs, 16, 48)
+        : null;
+    const bottleSurface2DMesh =
+      data.bottleSurfaceSegs && data.bottleSurfaceSegs.length > 0
+        ? buildContourLineMeshXY(gl, data.bottleSurfaceSegs, false, 0.008)
+        : null;
+
     this.curvedCache = {
       data,
       wireTubeMesh,
       wireMeshCage,
+      bottleSurfaceMesh,
+      bottleSurfaceWireMesh,
+      bottleSurface2DMesh,
       bTubeChunks: data.bLines ? buildLineChunks(data.bLines, true) : [],
       eTubeChunks: buildLineChunks(data.eLines, false),
       bIsosurfaces: data.bIsoshells ? buildIsoMeshes(data.bIsoshells) : [],
@@ -1923,6 +1961,9 @@ export class WireEmWebRenderer {
     const gl = this.gl;
     freeMesh(gl, this.curvedCache.wireTubeMesh);
     freeMesh(gl, this.curvedCache.wireMeshCage);
+    freeMesh(gl, this.curvedCache.bottleSurfaceMesh);
+    freeMesh(gl, this.curvedCache.bottleSurfaceWireMesh);
+    freeMesh(gl, this.curvedCache.bottleSurface2DMesh);
     for (const c of this.curvedCache.bTubeChunks) freeMesh(gl, c.mesh);
     for (const c of this.curvedCache.eTubeChunks) freeMesh(gl, c.mesh);
     for (const s of this.curvedCache.bIsosurfaces) freeMesh(gl, s.mesh);
@@ -3001,10 +3042,10 @@ export class WireEmWebRenderer {
     const idx = this.droppedParticles.length % 4;
     const offsets = this.state.wireShape === WireShape.MAGNETIC_BOTTLE
       ? [
-          { x: 0.16, y: 0.52, z: 0.0 },
-          { x: -0.18, y: -0.48, z: 0.08 },
-          { x: 0.0, y: 0.36, z: 0.20 },
-          { x: 0.20, y: -0.32, z: -0.12 },
+          { x: 0.22, y: 0.78, z: 0.0 },
+          { x: -0.24, y: -0.72, z: 0.10 },
+          { x: 0.0, y: 0.52, z: 0.26 },
+          { x: 0.26, y: -0.46, z: -0.16 },
         ]
       : [
           { x: 1.15, y: 0.45, z: 0.15 },

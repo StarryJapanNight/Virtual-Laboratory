@@ -14,7 +14,7 @@ import {
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=15';
+} from './physics.js?v=16';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1014,11 +1014,12 @@ function getMagneticBottleSegments() {
 export function evaluateMagneticBottleB(x, y, z, orientationSign = 1) {
   const segs = getMagneticBottleSegments();
   const f = evaluateUnitB(x, y, z, segs, 0.018);
+  const scale = orientationSign * 1.45;
   return {
-    x: f.x * orientationSign,
-    y: f.y * orientationSign,
-    z: f.z * orientationSign,
-    mag: f.mag,
+    x: f.x * scale,
+    y: f.y * scale,
+    z: f.z * scale,
+    mag: f.mag * 1.45,
   };
 }
 
@@ -1037,10 +1038,10 @@ export function buildMagneticBottleFieldData(volumeScale = 2.5) {
 
   const bLines = [];
   const numAz = 8;
-  const bellyRadii = [0.24, 0.48, 0.72, 0.96, 1.20];
-  const maxSteps = Math.round(240 * vol * 1.45);
+  const bellyRadii = [0.26, 0.54, 0.84, 1.16, 1.48];
+  const maxSteps = Math.round(280 * vol * 1.45);
   const maxR = 4.2 * vol;
-  const maxY = 3.6 * vol;
+  const maxY = 4.4 * vol;
 
   for (const rs of bellyRadii) {
     for (let ai = 0; ai < numAz; ai++) {
@@ -1057,15 +1058,61 @@ export function buildMagneticBottleFieldData(volumeScale = 2.5) {
   }
 
   // Central axis streamline along Y passing cleanly through both mirror throats
-  const axisLine = buildBidirectionalLine({ x: 0, y: 0, z: 0 }, evalB, 0.085, Math.round(45 * vol), maxR, maxY, segs, 0, insideBottleCoils);
+  const axisLine = buildBidirectionalLine({ x: 0, y: 0, z: 0 }, evalB, 0.085, Math.round(62 * vol), maxR, maxY, segs, 0, insideBottleCoils);
   if (axisLine.pts.length >= 6) {
     axisLine.totalLen = annotateArcLengths(axisLine.pts);
     axisLine.inPlane2D = true;
     bLines.push(axisLine);
   }
 
+  // Trace the symmetric magnetic flux containment envelope connecting the two mirror throats
+  const rThroat = R - BOTTLE_COIL_TUBE_RADIUS - 0.015;
+  const halfPts = [{ r: rThroat, y: H }];
+  let rx = rThroat;
+  let ry = H;
+  const surfStep = 0.065;
+  for (let s = 0; s < 75; s++) {
+    const f1 = evalB(rx, ry, 0);
+    if (f1.mag < 1e-6) break;
+    const bx1 = -f1.x / f1.mag;
+    const by1 = -f1.y / f1.mag;
+    const mx = rx + 0.5 * surfStep * bx1;
+    const my = ry + 0.5 * surfStep * by1;
+    const f2 = evalB(mx, my, 0);
+    if (f2.mag < 1e-6) break;
+    const bx2 = -f2.x / f2.mag;
+    const by2 = -f2.y / f2.mag;
+    const nx = rx + surfStep * bx2;
+    const ny = ry + surfStep * by2;
+    if (ny <= 0) {
+      const denom = ry - ny;
+      const frac = denom > 1e-6 ? ry / denom : 0.5;
+      halfPts.push({ r: rx + frac * (nx - rx), y: 0 });
+      break;
+    }
+    rx = nx;
+    ry = ny;
+    halfPts.push({ r: rx, y: ry });
+  }
+  const fullPts = [];
+  for (let i = 0; i < halfPts.length - 1; i++) {
+    fullPts.push({ r: halfPts[i].r, y: -halfPts[i].y });
+  }
+  for (let i = halfPts.length - 1; i >= 0; i--) {
+    fullPts.push(halfPts[i]);
+  }
+  const bottleSurfaceSegs = [];
+  for (let i = 0; i < fullPts.length - 1; i++) {
+    bottleSurfaceSegs.push({
+      r0: fullPts[i].r,
+      y0: fullPts[i].y,
+      r1: fullPts[i + 1].r,
+      y1: fullPts[i + 1].y,
+    });
+  }
+
   normalizeFieldLines(bLines);
-  return { bLines, eLines: [], bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [] };
+  return { bLines, eLines: [], bGrid: [], eGrid: [], bIsoshells: [], eIsoshells: [], vIsoshells: [], bottleSurfaceSegs };
 }
 
 export function buildFlatDiskFieldData(volumeScale = 2.5) {
