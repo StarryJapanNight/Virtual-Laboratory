@@ -11,7 +11,7 @@ import {
   FLAT_DISK_RADIUS,
   TWO_PI,
   WireShape,
-} from './physics.js?v=12';
+} from './physics.js?v=13';
 
 export function buildWirePath(shape) {
   if (shape === WireShape.LOOP) {
@@ -1338,7 +1338,7 @@ export function buildCylindricalCapacitorFieldData(volumeScale = 2.5) {
     for (let k = 0; k < nAz; k++) {
       const phi = (TWO_PI * k) / nAz;
       const seed = { x: (a + 0.036) * Math.cos(phi), y: y0, z: (a + 0.036) * Math.sin(phi) };
-      const pts = integrateStreamline(seed, evalE, 0.065, maxSteps, maxR, maxY, [], 0, false, insideCyls);
+      const pts = integrateStreamline(seed, evalE, 0.05, maxSteps, maxR, maxY, [], 0, false, insideCyls);
       if (pts.length >= 4) {
         eLines.push({ pts, closed: false, totalLen: annotateArcLengths(pts), inPlane2D });
       }

@@ -13,7 +13,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=29';
+} from './fieldSolver.js?v=30';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -36,7 +36,7 @@ import {
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=11';
+} from './meshes.js?v=12';
 import {
   CameraPreset,
   CAPACITOR_HALF_DEPTH,
@@ -66,7 +66,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=12';
+} from './physics.js?v=13';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -327,16 +327,14 @@ export class WireEmWebRenderer {
       cylEndA,
       56
     );
-    this.cylCapIsoMeshes = [
-      { r: 0.56, s: 0.66 },
-      { r: 0.72, s: 0.33 },
-      { r: 0.90, s: 0 },
-      { r: 1.12, s: -0.33 },
-      { r: 1.32, s: -0.66 },
-    ].map((spec) => ({
-      ...spec,
-      mesh: buildOpenCylinderArcMesh(gl, spec.r, CYL_CAP_HALF_HEIGHT, cylStartA, cylEndA, 48),
-    }));
+    this.cylCapIsoMeshes = [0.66, 0.33, 0, -0.33, -0.66].map((s) => {
+      const r = CYL_CAP_INNER_RADIUS * Math.pow(CYL_CAP_OUTER_INNER_RADIUS / CYL_CAP_INNER_RADIUS, (1 - s) * 0.5);
+      return {
+        r,
+        s,
+        mesh: buildOpenCylinderArcMesh(gl, r, CYL_CAP_HALF_HEIGHT, cylStartA, cylEndA, 48),
+      };
+    });
     this.sphereMesh = buildSphereMesh(gl);
     this.hiSphereMesh = buildSphereMesh(gl, 20, 32);
     this.floorGridMesh = buildFloorGrid(gl);

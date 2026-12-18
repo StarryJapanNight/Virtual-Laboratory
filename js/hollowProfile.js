@@ -6,8 +6,8 @@ import {
   CYL_CAP_OUTER_INNER_RADIUS,
   CYL_CAP_OUTER_OUTER_RADIUS,
   evaluateConcentricSpheres,
-} from './physics.js?v=12';
-import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=29';
+} from './physics.js?v=13';
+import { TWO_CHARGE_RADIUS, TWO_CHARGE_SEPARATION } from './fieldSolver.js?v=30';
 import { renderMathEl } from './mathRender.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -691,7 +691,7 @@ export class HollowSphereProfile {
     const a = CYL_CAP_INNER_RADIUS;
     const bIn = CYL_CAP_OUTER_INNER_RADIUS;
     const bOut = CYL_CAP_OUTER_OUTER_RADIUS;
-    const rMax = 1.85;
+    const rMax = 1.40;
     const xOfR = (r) => left + (r / rMax) * w;
 
     const innerFill = sign > 0 ? 'rgba(251, 113, 133, 0.25)' : 'rgba(96, 165, 250, 0.25)';

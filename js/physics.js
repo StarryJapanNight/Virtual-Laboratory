@@ -36,8 +36,8 @@ export const CAPACITOR_HALF_GAP = 0.72;
 export const CAPACITOR_HALF_THICKNESS = 0.045;
 
 export const CYL_CAP_INNER_RADIUS = 0.42;
-export const CYL_CAP_OUTER_INNER_RADIUS = 1.44;
-export const CYL_CAP_OUTER_OUTER_RADIUS = 1.56;
+export const CYL_CAP_OUTER_INNER_RADIUS = 1.01;
+export const CYL_CAP_OUTER_OUTER_RADIUS = 1.10;
 export const CYL_CAP_HALF_HEIGHT = 1.05;
 
 export const CONCENTRIC_SHELLS = [
