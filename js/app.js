@@ -415,9 +415,9 @@ function syncUiFromState(rendererExtra = null) {
     const eDir = state.chargePolarity.id === 'POSITIVE' ? 'away from disk' : 'toward disk';
     renderFormulaLine(
       readoutE,
-      'E_y = \\dfrac{\\sigma}{2\\varepsilon_0}\\!\\left(1 - \\dfrac{|y|}{\\sqrt{y^2 + R^2}}\\right)',
+      'E = \\dfrac{\\sigma}{2\\varepsilon_0}',
       `(${eDir})`,
-      `E_y = (σ / 2ε₀)(1 − |y|/√(y²+R²))  (${eDir})`
+      `E = σ / (2ε₀)  (${eDir})`
     );
     renderFormulaLine(
       readoutCarriers,
