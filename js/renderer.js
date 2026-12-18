@@ -15,7 +15,7 @@ import {
   sampleStreamlineAt,
   TWO_CHARGE_RADIUS,
   TWO_CHARGE_SEPARATION,
-} from './fieldSolver.js?v=35';
+} from './fieldSolver.js?v=36';
 import { createMat4, invertMat4, lookAt, multiply, perspective, setIdentity, setRotateXMinus90Scale, setRotateZMinus90, setTranslateScale, transformVec4 } from './mat4.js?v=8';
 import {
   buildAnnulusMeshXY,
@@ -39,7 +39,7 @@ import {
   buildWireframeSphereMesh,
   buildWireframeTubeFromPath,
   freeMesh,
-} from './meshes.js?v=15';
+} from './meshes.js?v=16';
 import {
   BOTTLE_COIL_HALF_GAP,
   BOTTLE_COIL_RADIUS,
@@ -72,7 +72,7 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=16';
+} from './physics.js?v=17';
 
 export const DEFAULT_DISTANCE = 7.2;
 export const MIN_DISTANCE = 3.0;
@@ -285,6 +285,12 @@ export class WireEmWebRenderer {
     this.openCylinderMesh = buildOpenCylinderMesh(gl);
     this.torusRingMesh = buildTorusRingMesh(gl);
     this.streamtubeRingMesh = buildTorusRingMesh(gl, 0.014, 64, 8);
+    const bottleCirclePts = Array.from({ length: 56 }, (_, i) => {
+      const th = (TWO_PI * i) / 56;
+      return { x: BOTTLE_COIL_RADIUS * Math.cos(th), y: 0, z: -BOTTLE_COIL_RADIUS * Math.sin(th) };
+    });
+    this.bottleRingMesh = buildTubeMeshFromPath(gl, bottleCirclePts, BOTTLE_COIL_TUBE_RADIUS, 14, true);
+    this.bottleRingCageMesh = buildWireframeTubeFromPath(gl, bottleCirclePts, BOTTLE_COIL_TUBE_RADIUS + 0.004, 8, 2, true);
     this.wireframeRodMesh = buildWireframeCylinderMesh(gl);
     this.wireframeSphereMesh = buildWireframeSphereMesh(gl, 1.0, 5, 8, 36);
     this.unitCircleLineMesh = buildCircleLineMeshXY(gl, 1.0, 80);
@@ -483,7 +489,7 @@ export class WireEmWebRenderer {
       const isPointCharge = s.wireShape === WireShape.POINT_CHARGE;
       const iSign = Math.abs(s.currentAmps) > 0.05 ? Math.sign(s.currentAmps) : 0;
       const vSign = Math.abs(s.chargeSpeed) > 0.05 ? Math.sign(s.chargeSpeed) : 0;
-      const carrierSign = iSign * s.chargePolarity.sign;
+      const carrierSign = s.wireShape === WireShape.MAGNETIC_BOTTLE ? 1 : iSign * s.chargePolarity.sign;
       const eSign =
         s.wireShape === WireShape.TWO_CHARGES || s.wireShape === WireShape.HOLLOW_SPHERE
           ? 1
@@ -601,9 +607,6 @@ export class WireEmWebRenderer {
       }
       this.drawDroppedParticleVectors();
     } else if (s.wireShape === WireShape.MAGNETIC_BOTTLE) {
-      if (!is2D) {
-        this.drawMagneticBottleCoils();
-      }
       if (s.showMagneticField) {
         if (showStreamtubes) this.drawCurvedStreamtubes(true, !showArrowGrid);
         if (showArrowGrid) this.drawCurvedArrows(true, true);
@@ -737,11 +740,22 @@ export class WireEmWebRenderer {
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
       this.state.wireShape === WireShape.BAR_MAGNET ||
-      this.state.wireShape === WireShape.MAGNETIC_BOTTLE ||
       this.state.wireShape === WireShape.CAPACITOR ||
       this.state.wireShape === WireShape.CYLINDRICAL_CAPACITOR ||
       this.state.wireShape === WireShape.FLAT_DISK
     ) {
+      return;
+    }
+    if (this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      if (is2D || !this.bottleRingMesh) return;
+      this.bindLitMesh(this.bottleRingMesh);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+      for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
+        setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
+        this.drawLitMesh(this.bottleRingMesh, 0.72, 0.8, 0.92, 0.18, 0.12);
+      }
+      gl.disable(gl.CULL_FACE);
       return;
     }
     if (this.state.wireShape === WireShape.HOLLOW_SPHERE) {
@@ -812,9 +826,22 @@ export class WireEmWebRenderer {
     if (
       this.state.wireShape === WireShape.POINT_CHARGE ||
       this.state.wireShape === WireShape.TWO_CHARGES ||
-      this.state.wireShape === WireShape.BAR_MAGNET ||
-      this.state.wireShape === WireShape.MAGNETIC_BOTTLE
+      this.state.wireShape === WireShape.BAR_MAGNET
     ) {
+      return;
+    }
+    if (this.state.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      if (is2D || !this.bottleRingCageMesh) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bottleRingCageMesh.vbo);
+      gl.vertexAttribPointer(this.lineShader.aPosition, 3, gl.FLOAT, false, 12, 0);
+      gl.lineWidth(1.5);
+      for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
+        setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
+        multiply(this.mvpMatrix, this.vpMatrix, this.modelMatrix);
+        gl.uniformMatrix4fv(this.lineShader.uMvpMatrix, false, this.mvpMatrix);
+        gl.uniform4f(this.lineShader.uColor, 0.76, 0.86, 0.98, 0.46);
+        gl.drawArrays(gl.LINES, 0, this.bottleRingCageMesh.vertexCount);
+      }
       return;
     }
     if (this.state.wireShape === WireShape.CAPACITOR) {
@@ -1159,28 +1186,42 @@ export class WireEmWebRenderer {
     }
   }
 
-  drawMagneticBottleCoils() {
-    const gl = this.gl;
-    const ringMesh = this.getMagneticRingMesh(BOTTLE_COIL_RADIUS, BOTTLE_COIL_TUBE_RADIUS);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    this.bindLitMesh(ringMesh);
-    for (const yCoil of [-BOTTLE_COIL_HALF_GAP, BOTTLE_COIL_HALF_GAP]) {
-      setTranslateScale(this.modelMatrix, 0, yCoil, 0, 1, 1, 1);
-      this.drawLitMesh(ringMesh, 0.84, 0.56, 0.24, 1.0, 0.42);
-    }
-    gl.disable(gl.CULL_FACE);
-  }
-
   collectChargePositions() {
     const s = this.state;
     const iMag = Math.max(0, Math.min(1, Math.abs(s.currentAmps) / 10));
     const is2D = this.isCutout2D();
     const charges = [];
 
-    if (s.wireShape === WireShape.BAR_MAGNET || s.wireShape === WireShape.MAGNETIC_BOTTLE) {
+    if (s.wireShape === WireShape.BAR_MAGNET) {
       for (const p of this.droppedParticles) {
         charges.push({ x: p.x, y: p.y, z: p.z, radius: 0.145, sign: p.sign });
+      }
+      return charges;
+    }
+
+    if (s.wireShape === WireShape.MAGNETIC_BOTTLE) {
+      for (const p of this.droppedParticles) {
+        charges.push({ x: p.x, y: p.y, z: p.z, radius: 0.145, sign: p.sign });
+      }
+      if (!is2D) {
+        const ringBalls = 18;
+        const ballRadius = BOTTLE_COIL_TUBE_RADIUS * 0.44;
+        const flowShift = this.currentFlowTime * 0.22;
+        for (let ci = 0; ci < 2; ci++) {
+          const yCoil = ci === 0 ? -BOTTLE_COIL_HALF_GAP : BOTTLE_COIL_HALF_GAP;
+          const phase = ci * 0.5 / ringBalls;
+          for (let i = 0; i < ringBalls; i++) {
+            const u = i / ringBalls + phase + flowShift;
+            const th = TWO_PI * u;
+            charges.push({
+              x: BOTTLE_COIL_RADIUS * Math.cos(th),
+              y: yCoil,
+              z: -BOTTLE_COIL_RADIUS * Math.sin(th),
+              radius: ballRadius,
+              sign: 1,
+            });
+          }
+        }
       }
       return charges;
     }

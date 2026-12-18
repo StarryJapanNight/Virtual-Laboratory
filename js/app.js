@@ -7,12 +7,12 @@ import {
   TwoChargePair,
   VisualizationMode,
   WireShape,
-} from './physics.js?v=16';
-import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=44';
-import { HollowSphereProfile } from './hollowProfile.js?v=21';
+} from './physics.js?v=17';
+import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=45';
+import { HollowSphereProfile } from './hollowProfile.js?v=22';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
-import { SHAPE_OPTIONS } from './shapePreviews.js?v=16';
+import { SHAPE_OPTIONS } from './shapePreviews.js?v=17';
 
 const canvas = document.getElementById('gl-canvas');
 const renderer = new WireEmWebRenderer(canvas);

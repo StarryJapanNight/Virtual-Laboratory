@@ -1,4 +1,4 @@
-import { TWO_PI } from './physics.js?v=16';
+import { TWO_PI } from './physics.js?v=17';
 
 function addVertex(out, x, y, z, nx, ny, nz) {
   out.push(x, y, z, nx, ny, nz);

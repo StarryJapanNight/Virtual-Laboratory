@@ -43,7 +43,7 @@ export const CYL_CAP_HALF_HEIGHT = 2.10;
 
 export const BOTTLE_COIL_RADIUS = 0.72;
 export const BOTTLE_COIL_HALF_GAP = 1.875;
-export const BOTTLE_COIL_TUBE_RADIUS = 0.068;
+export const BOTTLE_COIL_TUBE_RADIUS = 0.095;
 
 export const CONCENTRIC_SHELLS = [
   { rIn: 0.44, rOut: 0.60 },
