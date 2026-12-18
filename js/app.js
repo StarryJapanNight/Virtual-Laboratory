@@ -9,7 +9,7 @@ import {
   WireShape,
 } from './physics.js?v=13';
 import { MAX_ZOOM, MIN_ZOOM, WireEmWebRenderer } from './renderer.js?v=37';
-import { HollowSphereProfile } from './hollowProfile.js?v=14';
+import { HollowSphereProfile } from './hollowProfile.js?v=15';
 import { RightHandRuleAxes } from './rhrAxes.js?v=2';
 import { renderFormulaLine, renderStaticMathElements } from './mathRender.js';
 import { SHAPE_OPTIONS } from './shapePreviews.js?v=13';
@@ -263,6 +263,7 @@ function syncUiFromState(rendererExtra = null) {
   const isFlatDisk = state.wireShape === WireShape.FLAT_DISK;
   const isCapacitor = state.wireShape === WireShape.CAPACITOR;
   const isCylCapacitor = state.wireShape === WireShape.CYLINDRICAL_CAPACITOR;
+  const isStraight = state.wireShape === WireShape.STRAIGHT;
   const hasWire = !isPointCharge && !isTwoCharges && !isBarMagnet && !isHollowSphere && !isFlatDisk && !isCapacitor && !isCylCapacitor;
   document.querySelectorAll('.view-mode-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.viewMode === state.viewMode);
@@ -277,11 +278,11 @@ function syncUiFromState(rendererExtra = null) {
   currentSliderBlock.classList.toggle('hidden', !hasWire);
   speedSliderBlock.classList.toggle('hidden', !isPointCharge);
   rhrCard.classList.toggle('hidden', !isPointCharge);
-  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isCylCapacitor && !isTwoCharges);
+  hollowProfileCard.classList.toggle('hidden', !isHollowSphere && !isCapacitor && !isCylCapacitor && !isTwoCharges && !isStraight);
   if (isPointCharge) {
     rhrAxes.update(renderer.yawDeg, renderer.pitchDeg, state.chargeSpeed, state.chargePolarity);
   }
-  if (isHollowSphere || isCapacitor || isCylCapacitor || isTwoCharges) {
+  if (isHollowSphere || isCapacitor || isCylCapacitor || isTwoCharges || isStraight) {
     hollowProfileCard.classList.toggle('expanded', state.hollowGraphExpanded);
     btnHollowExpand.textContent = state.hollowGraphExpanded ? '⤡' : '⤢';
     btnHollowExpand.title = state.hollowGraphExpanded ? 'Collapse E & V graph' : 'Expand E & V graph';
@@ -323,6 +324,15 @@ function syncUiFromState(rendererExtra = null) {
         state.chargePolarity.sign,
         state.showElectricField,
         state.showEquipotentials,
+        state.hollowGraphExpanded
+      );
+    } else if (isStraight) {
+      hollowProfileTitle.textContent = 'Straight Wire';
+      hollowProfile.updateStraightWire(
+        state.currentAmps,
+        state.chargePolarity.sign,
+        state.showElectricField,
+        state.showMagneticField,
         state.hollowGraphExpanded
       );
     } else {

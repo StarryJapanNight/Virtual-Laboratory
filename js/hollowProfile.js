@@ -833,4 +833,150 @@ export class HollowSphereProfile {
       }, item.text));
     }
   }
+
+  updateStraightWire(currentAmps, polaritySign, showE, showB, expanded = false) {
+    const sign = polaritySign >= 0 ? 1 : -1;
+    const iRounded = Math.round(currentAmps * 10) / 10;
+    const sig = `straight|${iRounded.toFixed(1)}|${sign}|${showE ? 1 : 0}|${showB ? 1 : 0}|${expanded ? 1 : 0}`;
+    if (sig === this.lastSignature) return;
+    this.lastSignature = sig;
+
+    const iText = Math.abs(iRounded) < 0.05
+      ? '0.0'
+      : `${iRounded > 0 ? '+' : ''}${iRounded.toFixed(1)}`;
+    renderMathEl(this.subEl, `I = ${iText}\\ \\text{A}`, `I = ${iText} A`);
+    this.svg.textContent = '';
+
+    const vbW = expanded ? 460 : 276;
+    const vbH = expanded ? 276 : 150;
+    this.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+    const left = expanded ? 40 : 24;
+    const right = expanded ? 444 : 266;
+    const w = right - left;
+    const rWire = 0.175;
+    const rMax = 1.15;
+    const xOfR = (r) => left + (r / rMax) * w;
+
+    const drawGuides = (yTop, yBottom, midY, label, active, labelColor, titleText) => {
+      const xR = xOfR(rWire);
+      this.svg.appendChild(svgEl('rect', {
+        x: left.toFixed(1),
+        y: yTop - 2,
+        width: Math.max(4, xR - left).toFixed(1),
+        height: yBottom - yTop + 4,
+        rx: 2,
+        fill: 'rgba(148, 163, 184, 0.22)',
+      }));
+      this.svg.appendChild(svgEl('line', {
+        x1: xR.toFixed(1),
+        y1: yTop - 2,
+        x2: xR.toFixed(1),
+        y2: yBottom + 2,
+        stroke: 'rgba(148, 163, 184, 0.34)',
+        'stroke-width': 1,
+        'stroke-dasharray': '3 3',
+      }));
+      this.drawPanelAxes(left, right, yTop, yBottom, midY, label, active, labelColor, titleText, expanded);
+    };
+
+    // 1. E(r): 0 inside conducting wire core [0, R], 1/r radial decay outside [R, rMax]
+    const eTop = 14;
+    const eBot = expanded ? 120 : 66;
+    const eMid = (eTop + eBot) * 0.5;
+    const eHalf = (eBot - eTop) * (expanded ? 0.42 : 0.44);
+    drawGuides(eTop, eBot, eMid, 'E', showE, '#4ade80', 'Electric Field E(r)');
+
+    const xR = xOfR(rWire);
+    const ePts = [`${left.toFixed(1)},${eMid.toFixed(1)}`, `${xR.toFixed(1)},${eMid.toFixed(1)}`];
+    const steps = expanded ? 36 : 26;
+    for (let k = 0; k <= steps; k++) {
+      const r = rWire + ((rMax - rWire) * k) / steps;
+      const eNorm = sign * (rWire / r);
+      ePts.push(`${xOfR(r).toFixed(1)},${(eMid - eNorm * eHalf).toFixed(1)}`);
+    }
+    this.svg.appendChild(svgEl('polyline', {
+      points: ePts.join(' '),
+      fill: 'none',
+      stroke: '#4ade80',
+      'stroke-width': expanded ? 2.6 : 2.0,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showE ? 1 : 0.4,
+    }));
+
+    if (expanded) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfR(0.55).toFixed(1),
+        y: sign > 0 ? eTop + 22 : eBot - 8,
+        'text-anchor': 'middle',
+        fill: '#86efac',
+        'font-size': 9.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, 'E ∝ 1/r'));
+    }
+
+    // 2. B(r): linear ramp inside wire core [0, R], 1/r decay outside [R, rMax], scaled by I
+    const bTop = expanded ? 144 : 80;
+    const bBot = expanded ? 248 : 132;
+    const bMid = (bTop + bBot) * 0.5;
+    const bHalf = (bBot - bTop) * (expanded ? 0.42 : 0.44);
+    drawGuides(bTop, bBot, bMid, 'B', showB, '#38bdf8', 'Magnetic Field B(r)');
+
+    const iNorm = Math.max(-1, Math.min(1, iRounded / 10));
+    const bPts = [`${left.toFixed(1)},${bMid.toFixed(1)}`];
+    for (let k = 0; k <= steps; k++) {
+      const r = rWire + ((rMax - rWire) * k) / steps;
+      const bNorm = iNorm * (rWire / r);
+      bPts.push(`${xOfR(r).toFixed(1)},${(bMid - bNorm * bHalf).toFixed(1)}`);
+    }
+    this.svg.appendChild(svgEl('polyline', {
+      points: bPts.join(' '),
+      fill: 'none',
+      stroke: '#38bdf8',
+      'stroke-width': expanded ? 2.6 : 2.1,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: showB ? 1 : 0.32,
+    }));
+
+    this.svg.appendChild(svgEl('circle', {
+      cx: xR.toFixed(1),
+      cy: (bMid - iNorm * bHalf).toFixed(1),
+      r: expanded ? 3.2 : 2.4,
+      fill: '#7dd3fc',
+      opacity: showB ? 0.95 : 0.32,
+    }));
+
+    if (expanded) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfR(0.55).toFixed(1),
+        y: iNorm >= 0 ? bTop + 22 : bBot - 8,
+        'text-anchor': 'middle',
+        fill: '#7dd3fc',
+        'font-size': 9.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, 'B ∝ r (r≤R) · B ∝ 1/r (r>R)'));
+    }
+
+    const labelY = expanded ? 267 : 146;
+    const labels = [
+      { r: 0, text: '0', fill: '#94a3b8' },
+      { r: rWire, text: 'R', fill: '#cbd5e1' },
+      { r: 0.65, text: expanded ? 'Outside (r > R)' : 'r > R', fill: '#94a3b8' },
+    ];
+    for (const item of labels) {
+      this.svg.appendChild(svgEl('text', {
+        x: xOfR(item.r).toFixed(1),
+        y: labelY,
+        'text-anchor': 'middle',
+        fill: item.fill,
+        'font-size': expanded ? 10 : 8.5,
+        'font-weight': 700,
+        'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      }, item.text));
+    }
+  }
 }
