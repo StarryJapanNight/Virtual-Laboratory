@@ -406,15 +406,6 @@ h1 {
     width: 312px;
   }
 
-  .hud-controls .v-bar {
-    width: 20px;
-  }
-
-  .hud-controls .v-scale-hint {
-    margin-right: 6px;
-    gap: 3px;
-  }
-
   .hud-controls .mini-btn {
     padding: 3px 7px;
   }
@@ -607,27 +598,6 @@ h1 {
 .field-toggle.equipotential-toggle.active {
   background: linear-gradient(90deg, rgba(66, 112, 250, 0.2) 0%, rgba(245, 56, 61, 0.2) 100%);
   border-color: rgba(148, 163, 184, 0.65);
-}
-
-.v-scale-hint {
-  margin-left: auto;
-  margin-right: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.v-neg { color: #7ca4ff; }
-.v-pos { color: #ff7075; }
-
-.v-bar {
-  width: 28px;
-  height: 5px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #4270fa 0%, #cbd5e1 50%, #f5383d 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .toggle-label {
