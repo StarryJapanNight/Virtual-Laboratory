@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Virtual Laboratory — 3D Electric &amp; Magnetic Field Simulation</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
   <script src="vendor/katex/katex.min.js"></script>
 </head>
 <body>
   <div id="app">
     <canvas id="gl-canvas" aria-label="Virtual Laboratory 3D Electric and Magnetic Field Simulation"></canvas>
+    <canvas id="label-canvas" aria-hidden="true"></canvas>
 
     <!-- Top HUD -->
     <header class="hud-top">
@@ -91,7 +92,7 @@
       </div>
     </div>
 
-    <!-- 3D Right-Hand Rule Axes (shown in Single Charge & Uniform Field modes, bottom-right on desktop, hidden on mobile) -->
+    <!-- 3D Right-Hand Rule Axes (shown only in Single Charge mode, bottom-right on desktop, hidden on mobile) -->
     <section id="rhr-card" class="glass-card rhr-card hidden" aria-label="Right-Hand Rule 3D F, V, B Axes">
       <div class="rhr-header">
         <span class="rhr-title">Right-Hand Rule</span>
@@ -302,7 +303,8 @@
         </div>
 
         <div class="particle-vector-legend">
-          <span class="pv-item"><span class="pv-dot pv-v"></span> <span data-tex="\mathbf{v}"><b>v</b></span> Velocity</span>
+          <span class="pv-item"><span class="pv-dot pv-v"></span> <span data-tex="\mathbf{v}"><b>v</b></span> Vel</span>
+          <span class="pv-item"><span class="pv-dot pv-b"></span> <span data-tex="\mathbf{B}"><b>B</b></span> Field</span>
           <span class="pv-item"><span class="pv-dot pv-f"></span> <span id="particle-force-legend" data-tex="\mathbf{F} = q(\mathbf{v} \times \mathbf{B})"><b>F</b> = q(v × B)</span></span>
         </div>
       </div>
@@ -376,6 +378,6 @@
     </aside>
   </div>
 
-  <script type="module" src="js/app.js?v=69"></script>
+  <script type="module" src="js/app.js?v=70"></script>
 </body>
 </html>

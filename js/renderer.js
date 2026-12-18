@@ -3580,49 +3580,170 @@ export class WireEmWebRenderer {
     }
   }
 
+  getDroppedParticleVectorSpecs(p) {
+    if (this.state.isPaused) {
+      const fNow = this.computeBarMagnetParticleForce(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.sign);
+      p.fx = fNow.ax;
+      p.fy = fNow.ay;
+      p.fz = fNow.az;
+      p.bx = fNow.bx;
+      p.by = fNow.by;
+      p.bz = fNow.bz;
+    }
+
+    const specs = [];
+    const vMag = Math.hypot(p.vx, p.vy, p.vz);
+    if (vMag > 0.05) {
+      specs.push({
+        key: 'V',
+        dx: p.vx / vMag,
+        dy: p.vy / vMag,
+        dz: p.vz / vMag,
+        len: Math.min(0.85, 0.28 + vMag * 0.22),
+        thickness: 0.32,
+        rgb: [0.99, 0.88, 0.28],
+        css: '#fde047',
+      });
+    }
+
+    const bMag = Math.hypot(p.bx, p.by, p.bz);
+    if (bMag > 0.02) {
+      specs.push({
+        key: 'B',
+        dx: p.bx / bMag,
+        dy: p.by / bMag,
+        dz: p.bz / bMag,
+        len: Math.min(0.75, 0.28 + Math.min(4, bMag) * 0.11),
+        thickness: 0.27,
+        rgb: [0.22, 0.74, 0.97],
+        css: '#38bdf8',
+      });
+    }
+
+    const fMag = Math.hypot(p.fx, p.fy, p.fz);
+    if (fMag > 0.04) {
+      specs.push({
+        key: 'F',
+        dx: p.fx / fMag,
+        dy: p.fy / fMag,
+        dz: p.fz / fMag,
+        len: Math.min(0.95, 0.26 + Math.min(8, fMag) * 0.1),
+        thickness: 0.3,
+        rgb: [0.98, 0.44, 0.52],
+        css: '#fb7185',
+      });
+    }
+    return specs;
+  }
+
   drawDroppedParticleVectors() {
     if (this.droppedParticles.length === 0) return;
     this.bindLitMesh(this.arrowMesh);
     for (const p of this.droppedParticles) {
-      const vMag = Math.hypot(p.vx, p.vy, p.vz);
-      if (vMag > 0.05) {
-        const vx = p.vx / vMag;
-        const vy = p.vy / vMag;
-        const vz = p.vz / vMag;
-        const vLen = Math.min(0.85, 0.28 + vMag * 0.22);
+      const startDist = p.radius + 0.02;
+      for (const vec of this.getDroppedParticleVectorSpecs(p)) {
         this.setOrientedTransform(
-          p.x + vx * (p.radius + 0.02),
-          p.y + vy * (p.radius + 0.02),
-          p.z + vz * (p.radius + 0.02),
-          vx,
-          vy,
-          vz,
-          vLen,
-          0.32
+          p.x + vec.dx * startDist,
+          p.y + vec.dy * startDist,
+          p.z + vec.dz * startDist,
+          vec.dx,
+          vec.dy,
+          vec.dz,
+          vec.len,
+          vec.thickness
         );
-        // Gold arrow matching Velocity vector
-        this.drawLitMesh(this.arrowMesh, 0.99, 0.88, 0.28, 1.0, 0.48);
+        this.drawLitMesh(this.arrowMesh, vec.rgb[0], vec.rgb[1], vec.rgb[2], 1.0, 0.48);
+      }
+    }
+  }
+
+  renderParticleVectorLabels(labelCanvas) {
+    if (!labelCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = labelCanvas.clientWidth || this.canvas.clientWidth;
+    const cssH = labelCanvas.clientHeight || this.canvas.clientHeight;
+    if (cssW <= 0 || cssH <= 0) return;
+
+    const width = Math.max(1, Math.floor(cssW * dpr));
+    const height = Math.max(1, Math.floor(cssH * dpr));
+    if (labelCanvas.width !== width || labelCanvas.height !== height) {
+      labelCanvas.width = width;
+      labelCanvas.height = height;
+    }
+
+    const ctx = labelCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const shape = this.state.wireShape;
+    const isDropShape =
+      shape === WireShape.BAR_MAGNET ||
+      shape === WireShape.MAGNETIC_BOTTLE ||
+      shape === WireShape.UNIFORM_FIELD;
+    if (!isDropShape || this.droppedParticles.length === 0) return;
+
+    const badges = [];
+    for (const p of this.droppedParticles) {
+      const group = [];
+      for (const vec of this.getDroppedParticleVectorSpecs(p)) {
+        const tipDist = p.radius + 0.02 + vec.len + 0.16;
+        const wx = p.x + vec.dx * tipDist;
+        const wy = p.y + vec.dy * tipDist;
+        const wz = p.z + vec.dz * tipDist;
+        const clip = transformVec4(this.vpMatrix, wx, wy, wz, 1.0);
+        if (clip[3] <= 0.001) continue;
+        const ndcX = clip[0] / clip[3];
+        const ndcY = clip[1] / clip[3];
+        const ndcZ = clip[2] / clip[3];
+        if (ndcZ < -1 || ndcZ > 1) continue;
+        const sx = (ndcX * 0.5 + 0.5) * cssW;
+        const sy = (1 - (ndcY * 0.5 + 0.5)) * cssH;
+        group.push({ key: vec.key, css: vec.css, sx, sy, ndcZ });
       }
 
-      const fMag = Math.hypot(p.fx, p.fy, p.fz);
-      if (fMag > 0.04) {
-        const fx = p.fx / fMag;
-        const fy = p.fy / fMag;
-        const fz = p.fz / fMag;
-        const fLen = Math.min(0.95, 0.26 + Math.min(8, fMag) * 0.1);
-        this.setOrientedTransform(
-          p.x + fx * (p.radius + 0.02),
-          p.y + fy * (p.radius + 0.02),
-          p.z + fz * (p.radius + 0.02),
-          fx,
-          fy,
-          fz,
-          fLen,
-          0.3
-        );
-        // Coral-rose arrow matching Force vector (F)
-        this.drawLitMesh(this.arrowMesh, 0.98, 0.44, 0.52, 1.0, 0.5);
+      // Gently separate labels on the same particle if foreshortening brings them close
+      const minSep = 21;
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          const a = group[i];
+          const b = group[j];
+          const dx = b.sx - a.sx;
+          const dy = b.sy - a.sy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < minSep) {
+            const push = (minSep - dist) * 0.5;
+            const nx = dist > 0.01 ? dx / dist : Math.cos((j * 2.1));
+            const ny = dist > 0.01 ? dy / dist : Math.sin((j * 2.1));
+            a.sx -= nx * push;
+            a.sy -= ny * push;
+            b.sx += nx * push;
+            b.sy += ny * push;
+          }
+        }
       }
+
+      for (const item of group) badges.push(item);
+    }
+
+    // Sort back-to-front so nearer badges render on top
+    badges.sort((a, b) => b.ndcZ - a.ndcZ);
+
+    ctx.font = '800 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const badge of badges) {
+      ctx.beginPath();
+      ctx.arc(badge.sx, badge.sy, 9.5, 0, TWO_PI);
+      ctx.fillStyle = 'rgba(11, 16, 27, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = badge.css;
+      ctx.stroke();
+
+      ctx.fillStyle = badge.css;
+      ctx.fillText(badge.key, badge.sx, badge.sy + 0.5);
     }
   }
 
