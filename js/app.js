@@ -811,11 +811,6 @@ sliderCurrent.addEventListener('input', () => {
   syncUiFromState();
 });
 
-document.getElementById('btn-flip').addEventListener('click', () => {
-  state.currentAmps = Math.abs(state.currentAmps) > 0.05 ? -state.currentAmps : 0;
-  syncUiFromState();
-});
-
 document.getElementById('btn-zero').addEventListener('click', () => {
   state.currentAmps = 0;
   syncUiFromState();
